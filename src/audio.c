@@ -718,7 +718,12 @@ void TryPlayMusic(void)
         extern int AudioSDL_StreamStart(const char *name, int loop);
         extern int AudioSDL_ModStart(const char *rel);
         extern const char *ModHooks_MenuMusic(void);
+        extern int32_t Indoor_MenuMusic(void);
         const char *modMusic = ModHooks_MenuMusic();
+        if (Indoor_MenuMusic() && AudioSDL_StreamStart("sound_indoor/menu.mp3", 1) == 0) {
+            /* INDOOR chosen on the FRIENDLY screen: the hall's own music, whatever [audio] music */
+            fprintf(stderr, "[indoor] menu music: sound_indoor/menu.mp3\n");
+        } else
         if (modMusic && AudioSDL_ModStart(modMusic) == 0) {
             /* a mod's menu music, a module (ModDef menuMusic: the moon mod's) */
             static int s_said;
@@ -930,6 +935,21 @@ void StopMusicInBackground(void)
     AudioSDL_FadeOutSong(72);
     _audioActive = 0;
     _audioBankLoaded = 0;   /* next TryPlayMusic will re-load the song */
+}
+#endif
+
+#ifdef SWOS_SDL_BUILD
+/* The FRIENDLY screen's INDOOR row switched between a hall and outdoors: the menu music
+ * playing is the other one's, so cut it and start the right one (TryPlayMusic picks it).
+ * Nothing when no menu music plays (OPTIONS -> MENU MUSIC off). */
+void SwitchMenuMusic(void)
+{
+    if (_audioActive == 0)
+        return;
+    AudioSDL_StopSong();
+    _audioActive = 0;
+    _audioBankLoaded = 0;
+    TryPlayMusic();
 }
 #endif
 

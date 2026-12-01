@@ -1637,6 +1637,53 @@
           "func": "selectSwitchCardsInjuries"
         }
       ]
+    },
+    {
+      "kind": "entry",
+      "name": "switchHalfwayLabel",
+      "coords": {
+        "x": -8,
+        "y": 145,
+        "w": 120,
+        "h": 12
+      },
+      "commands": [
+        {
+          "op": "text",
+          "flags": "0x0",
+          "literal": "HALFWAY LINE RULE"
+        },
+        {
+          "op": "colors",
+          "frame_color": 0,
+          "background_color": 7
+        }
+      ]
+    },
+    {
+      "kind": "entry",
+      "name": "switchHalfway",
+      "coords": {
+        "x": 113,
+        "y": 145,
+        "w": 48,
+        "h": 12
+      },
+      "commands": [
+        {
+          "op": "text_no_ptr",
+          "flags": "0x0"
+        },
+        {
+          "op": "colors",
+          "frame_color": 0,
+          "background_color": 13
+        },
+        {
+          "op": "onselect_fire",
+          "func": "selectSwitchHalfway"
+        }
+      ]
     }
   ]
 }

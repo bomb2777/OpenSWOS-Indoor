@@ -207,7 +207,8 @@ def _switch_rows():
     # (CATCH UP and BALANCE were rows too, until 2026-10-30: removed, netplay problems)
     for i, (name, label) in enumerate((("ShortPresses", "SHORT PRESSES"),
                                        ("KickoffSync", "KICK-OFF SYNC"),
-                                       ("CardsInjuries", "CARDS/INJURIES"))):
+                                       ("CardsInjuries", "CARDS/INJURIES"),
+                                       ("Halfway", "HALFWAY LINE RULE"))):     # (OpenSWOS-Indoor, 2026-12-01)
         y = 106 + 13 * i            # (under CHAT / SWITCHES: the pane they share with the chat)
         rows.append({"kind": "entry", "name": "switch%sLabel" % name,
                      "coords": {"x": -8, "y": y, "w": 120, "h": 12},

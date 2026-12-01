@@ -1,24 +1,30 @@
 <p align="center"><img src="docs/images/openswos-logo.png" alt="OpenSWOS" width="420"></p>
 
 > **OpenSWOS-Indoor** is a fork of [OpenSWOS](https://github.com/benbaker76/OpenSWOS) that adds
-> **INDOOR**: six-a-side friendlies in a hall with glass walls. It is not an official OpenSWOS
-> release and has no downloads of its own; everything else is OpenSWOS, rebased onto it
-> regularly. The work is on the `indoor` branch (`main` mirrors upstream).
+> **INDOOR**: six-a-side friendlies in a hall with glass walls, online with its own server and
+> the OOO Indoor ranking on [swos.swosunited.com](https://swos.swosunited.com). It is not an
+> official OpenSWOS release; everything else is OpenSWOS, rebased onto it regularly. Downloads:
+> this fork's GitHub Releases; how to install and play online:
+> [docs/INDOOR_INSTALL.md](docs/INDOOR_INSTALL.md). The work is on the `indoor` branch (`main`
+> mirrors upstream).
 >
 > INDOOR is inspired by the indoor mode of *FIFA: Road to World Cup 98* and by *Sensible World
 > of Soccer 96/97*.
 >
 > <p align="center"><img src="docs/images/screenshots/indoor_01.png" alt="An indoor match" width="540"></p>
 >
-> - FRIENDLY → INDOOR: LINOLEUM (the hall's floor decides the pitch)
+> - FRIENDLY → INDOOR: LINOLEUM (the default), ASPHALT or ARTIFICIAL GRASS -- the floor decides
+>   how the ball plays (hard, frozen, normal)
 > - 6 a side, the ball never goes out: goals, fouls, the keeper's throw over halfway and half
 >   time are the only stoppages; 2 x 20 minutes
 > - a red card is a 5-minute time penalty; futsal-style substitutions while the keeper holds
 >   the ball, without a limit
 > - a ring and a cross where the ball hits the glass
 > - its own menu music (PC)
-> - online on the PC: MULTIPLAYER connects two players by IP, the host picks LINOLEUM in the
->   lobby; fork builds play only each other (no server of its own)
+> - online on the PC: MULTIPLAYER logs in with a swosunited.com account to the fork's own server;
+>   games are FRIENDLY or RANKED (the OOO Indoor ranking: both results are sent to the site);
+>   the lobby starts in the hall; fork builds play only each other
+> - your own indoor tactics (USER A-F, EDIT TACTICS)
 > - PC (4:3) and Amiga 1200; no widescreen
 >
 > What changed: [INDOOR_CHANGELOG.md](INDOOR_CHANGELOG.md). How it works and what's next:

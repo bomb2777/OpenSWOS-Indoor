@@ -382,7 +382,8 @@ static void clamp_rules(LobbyRules *r)
     if (r->gameLength > 3)
         r->gameLength = 0;
     if (r->pitchType != RANDOM_PITCH && r->pitchType > 6 &&
-        (r->pitchType & ~LOBBY_PITCH_NO_HALF) != LOBBY_PITCH_INDOOR + INDOOR_LINOLEUM)     /* (the one floor drawn) */
+        ((r->pitchType & ~LOBBY_PITCH_NO_HALF) < LOBBY_PITCH_INDOOR ||
+         !Indoor_FloorDrawn((int16_t)((r->pitchType & ~LOBBY_PITCH_NO_HALF) - LOBBY_PITCH_INDOOR))))  /* (the floors drawn) */
         r->pitchType = RANDOM_PITCH;
     if (r->maxSubs > 5)
         r->maxSubs = 5;
@@ -1072,7 +1073,8 @@ int32_t NetplayLobby_Rematch(const char *notice)
 static int32_t lobby_indoor(void)
 {
     return s_lobby.rules.pitchType != RANDOM_PITCH &&
-           (s_lobby.rules.pitchType & ~LOBBY_PITCH_NO_HALF) == LOBBY_PITCH_INDOOR + INDOOR_LINOLEUM;
+           (s_lobby.rules.pitchType & ~LOBBY_PITCH_NO_HALF) >= LOBBY_PITCH_INDOOR &&
+           Indoor_FloorDrawn((int16_t)((s_lobby.rules.pitchType & ~LOBBY_PITCH_NO_HALF) - LOBBY_PITCH_INDOOR));
 }
 
 static void indoor_line_up(void)

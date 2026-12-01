@@ -9,4 +9,9 @@
  * Account_Init. Nothing in a build without netplay, or without the server's key. */
 void IndoorRanking_Register(void);
 
+/* REMEMBER LOGIN: a key from an earlier log-in is saved for this name, so LOGIN may leave the
+ * password empty (the login screen shows ********). */
+#include <stdint.h>
+int32_t IndoorRanking_HasSavedLogin(const char *user);
+
 #endif

@@ -832,8 +832,10 @@ TestFoulForPenaltyAndFreeKick(Sprite *victim, TeamGeneralInfo *team)
         }
 
         DOS_SOUND(DOS_EV_FOUL, 0);
-        /* Free kick band: 216 < y < 331 */
-        if (vy < INDOOR_Y(216) || vy >= INDOOR_Y(331))
+        /* Free kick band: 216 < y < 331 -- indoors also beside the box, nearer the goal line
+         * (the owner, 2026-12-01: near a goal always a two-man wall; the wall comes with the
+         * free-kick states, update_players.c Indoor_WallSpot) */
+        if ((!_gIndoor && vy < INDOOR_Y(216)) || vy >= INDOOR_Y(331))
             goto set_foul;
         goto select_fk_quadrant;
     } else {
@@ -853,8 +855,8 @@ TestFoulForPenaltyAndFreeKick(Sprite *victim, TeamGeneralInfo *team)
         }
 
         DOS_SOUND(DOS_EV_FOUL, 0);
-        /* Free kick band: 567 <= y <= 682 */
-        if (vy < INDOOR_Y(567) || vy > INDOOR_Y(682))
+        /* Free kick band: 567 <= y <= 682 -- indoors also beside the box (above) */
+        if (vy < INDOOR_Y(567) || (!_gIndoor && vy > INDOOR_Y(682)))
             goto set_foul;
     }
 

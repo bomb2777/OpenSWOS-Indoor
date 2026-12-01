@@ -85,6 +85,16 @@ extern uint8_t  _pitchChunkyBuffer[];
 #define ANIM_TILE_SIZE_SHIFT  TILE_SIZE_SHIFT
 #define ANIM_MAX_TILE_OFFSET  MAX_FAN_TILE_OFFSET
 #endif
+/* A fan tile the animation may swap (odd sitting <-> the next even, jumping): the stadium's
+ * crowd, 1..MAX_FAN_TILE_INDEX, and (INDOOR) the side stands' own turned fans (indoor.h
+ * INDOOR_SIDE_FAN_TILE, 8 from there; odd sitting there too). Outdoors exactly the original. */
+static int32_t fan_tile(int32_t index)
+{
+    if (index >= 1 && index <= MAX_FAN_TILE_INDEX)
+        return 1;
+    return _gIndoor && index >= INDOOR_SIDE_FAN_TILE && index < INDOOR_SIDE_FAN_TILE + INDOOR_SIDE_FAN_TILES;
+}
+
 /* animPatternsRandomTable: 64-byte permutation table (entries 0..62
  * plus a trailing 0) that `DrawAnimatedPatterns` walks to pick pitch
  * tile indices for the per-frame fan animations. The table is shuffled
@@ -322,7 +332,9 @@ static void resetAnimatedPatterns(uint32_t *a0, int16_t count)
 
     for (i = count; i >= 0; i--) {
         uint32_t d0 = *a0 - baseAddr;
-        if (d0 != 0 && d0 <= ANIM_MAX_TILE_OFFSET && !(d0 & ANIM_TILE_SIZE)) {
+        if (d0 != 0 && (d0 <= ANIM_MAX_TILE_OFFSET ||
+                         (!(d0 & (ANIM_TILE_SIZE - 1)) && fan_tile((int32_t)(d0 >> ANIM_TILE_SIZE_SHIFT)))) &&
+            !(d0 & ANIM_TILE_SIZE)) {
             /* animated variant (even tile index) → subtract one tile → static */
             *a0 -= ANIM_TILE_SIZE;
 #ifdef SWOS_SDL_BUILD
@@ -456,7 +468,7 @@ static void drawFanMirror(int16_t baseIdx, int do_toggle, uint16_t d4)
     {
         uint32_t *mp = ((uint32_t *)(void *)_pitchDatBuffer) + mirrorIdx;
         int32_t mti = (int32_t)(((uint32_t)(*mp - ANIM_TILE_BASE)) >> ANIM_TILE_SIZE_SHIFT);
-        if (mti == 0 || mti > MAX_FAN_TILE_INDEX)
+        if (!fan_tile(mti))
             return;
     }
 
@@ -466,7 +478,7 @@ static void drawFanMirror(int16_t baseIdx, int do_toggle, uint16_t d4)
             (int32_t)(((uint32_t)(*p - ANIM_TILE_BASE)) >> ANIM_TILE_SIZE_SHIFT);
         int32_t newIndex;
 
-        if (tileIndex == 0 || tileIndex > MAX_FAN_TILE_INDEX)
+        if (!fan_tile(tileIndex))
             return;                   /* not an animatable fan tile here */
         if (tileIndex & 1) {
             if (d4 == 0) return;      /* static wanted, already static */
@@ -767,7 +779,7 @@ pattern_loop:
             tileOffset = (int32_t)(tileVal - ANIM_TILE_BASE);
             tileIndex = (int32_t)((uint32_t)tileOffset >> ANIM_TILE_SIZE_SHIFT);
 
-            if (tileIndex == 0 || tileIndex > MAX_FAN_TILE_INDEX)
+            if (!fan_tile(tileIndex))
                 continue;
 
             {

@@ -244,6 +244,7 @@ extern void FriendlyMenu(void);
 extern void FriendlyMenuInit(void);
 extern void FriendlyMenuReinit(void);
 extern void FriendlyIndoorProc(void);
+extern void FriendlyHalfwayProc(void);
 extern void FriendlyOK(void);
 extern void FriendlyPitchTypeProc(void);
 extern void GiveFreeTransfer(void);
@@ -510,6 +511,7 @@ extern char _aHyphen[];
 extern char _aImport[];
 extern char _aImportTactics[];
 extern char _aIndoor[];
+extern char _aHalfwayRule[];
 extern char _aJobOffer[];
 extern char _aJobOffers[];
 extern char _aJobOffersBeing[];
@@ -552,6 +554,7 @@ extern char _aNewBalance[];
 extern char _aNextMatch[];
 extern char _aNumberOfTeams[];
 extern char _aOff[];
+extern char _aOn[];
 extern char _aOffers[];
 extern char _aOk[];
 extern char _aOldBalance[];
@@ -3802,7 +3805,7 @@ Menu_FriendlyGame _friendlyGameMenu = {
     { MENU_MARK_START_MENU, 0, 0 },
     {
         { 0, -71, 120, 15 },
-        { MENU_CMD_NAV, -1, 9, 12, -1 },
+        { MENU_CMD_NAV, -1, 9, 14, -1 },
         { MENU_CMD_COLORS, 0xE },
         { MENU_CMD_TEXT_PTR, 0x0, _aChooseTeams },
         { MENU_CMD_ONSELECT_FIRE, ChooseTeamsMenu },
@@ -3810,7 +3813,7 @@ Menu_FriendlyGame _friendlyGameMenu = {
     },
     {
         { 121, -91, 62, 15 },
-        { MENU_CMD_NAV, -1, -1, 12, 9 },
+        { MENU_CMD_NAV, -1, -1, 14, 9 },
         { MENU_CMD_COLORS, 0xE },
         { MENU_CMD_TEXT_PTR, 0x0, _aOk },
         { MENU_CMD_ONSELECT_FIRE, FriendlyOK },
@@ -3837,10 +3840,24 @@ Menu_FriendlyGame _friendlyGameMenu = {
     },
     {
         { -104, 90, 120, 15 },
-        { MENU_CMD_NAV, -1, -1, 5, 8 },
+        { MENU_CMD_NAV, -1, -1, 5, 14 },
         { MENU_CMD_COLORS, 0xD },
         { MENU_CMD_TEXT_PTR, 0x0, _aOff },
         { MENU_CMD_ONSELECT_FIRE, FriendlyIndoorProc },
+        MENU_CMD_END
+    },
+    {
+        { 31, 110, 120, 15 },
+        { MENU_CMD_COLORS, 0x9 },
+        { MENU_CMD_TEXT_PTR, 0x0, _aHalfwayRule },
+        MENU_CMD_END
+    },
+    {
+        { -104, 110, 120, 15 },
+        { MENU_CMD_NAV, -1, -1, 12, 8 },
+        { MENU_CMD_COLORS, 0xD },
+        { MENU_CMD_TEXT_PTR, 0x0, _aOn },
+        { MENU_CMD_ONSELECT_FIRE, FriendlyHalfwayProc },
         MENU_CMD_END
     },
     MENU_MARK_END_MENU
@@ -5849,7 +5866,7 @@ Menu_ManagementRecord _managementRecordMenu = {
             { MENU_CMD_SPRITE_FG, 0 },
             MENU_CMD_END
         },
-        {   /* (two more trophies: one a competition won, 2026-11-27) */
+        {
             { -104, -122, 20, 12 },
             { MENU_CMD_SPRITE_FG, 0 },
             MENU_CMD_END

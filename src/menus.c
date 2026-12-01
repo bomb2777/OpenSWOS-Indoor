@@ -3254,6 +3254,7 @@ void SaveDiskFilingMenu(void)
 }
 
 static void FriendlyIndoorSubstitutes(void);   /* INDOOR: 5 FROM 5 (below) */
+static void FriendlyIndoorOnByDefault(void);   /* INDOOR: the first FRIENDLY's LINOLEUM (below) */
 
 /* ShowFriendlyMenu — init friendly defaults, show menu (SWOS2.s line 50946) */
 __attribute__((used, externally_visible))
@@ -3279,6 +3280,15 @@ void ShowFriendlyMenu(void)
     _friendlySeason = SEASON_SEP;
     _minSubstitutes = 2;
     _maxSubstitutes = 5;
+#ifdef PROJECT_INDOOR_DEFAULT
+    {   /* (OpenSWOS-Indoor) the first FRIENDLY of a run starts in the hall (project_identity.h) */
+        static int16_t s_indoorDefaulted;
+        if (!s_indoorDefaulted) {
+            s_indoorDefaulted = 1;
+            FriendlyIndoorOnByDefault();
+        }
+    }
+#endif
     if (_gIndoorFriendlyFloor != INDOOR_OFF)    /* INDOOR still on from last time */
         FriendlyIndoorSubstitutes();
     _friendlyOk = 0;
@@ -6414,6 +6424,7 @@ void FriendlyMenuInit(void)
  * PITCH TYPE row shows that type and cannot be changed; OFF gives back what it said.
  * Both targets have it. */
 enum { kFriendlyIndoorValue = 12 };    /* 11 is its label, "INDOOR" */
+enum { kFriendlyHalfwayValue = 14 };   /* 13 its label, "HALFWAY LINE RULE" (2026-12-01) */
 #define FRIENDLY_ENTRY_BACK_COLOR 13    /* entries 3-4's background, as the JSON has it */
 
 static uint16_t s_outdoorPitchType;
@@ -6428,6 +6439,19 @@ static void FriendlyIndoorSubstitutes(void)
 {
     _minSubstitutes = INDOOR_SUBSTITUTES;
     _maxSubstitutes = INDOOR_SUBSTITUTES;
+}
+
+/* The first FRIENDLY of a run on LINOLEUM (PROJECT_INDOOR_DEFAULT): as the INDOOR button does
+ * from OFF, the outdoor pitch and substitutes kept first, so OFF gives them back -- without this
+ * OFF restored nothing saved (a FROZEN pitch, 0 FROM 0: the owner, 2026-12-01). */
+static void FriendlyIndoorOnByDefault(void)
+{
+    /* (what the screen shows outdoors: OPTIONS' pitch, unless it is SEASONAL -- FriendlyMenuReinit) */
+    s_outdoorPitchType = _pitchType != SEASONAL ? (uint16_t)_pitchType : _friendlyPitchType;
+    s_outdoorPitchTypeOrSeason = _pitchType != SEASONAL ? 0 : _pitchTypeOrSeason;
+    s_outdoorMinSubstitutes = _minSubstitutes;
+    s_outdoorMaxSubstitutes = _maxSubstitutes;
+    _gIndoorFriendlyFloor = INDOOR_LINOLEUM;
 }
 
 static void FriendlyPitchEntriesEnabled(int16_t enabled)
@@ -6445,7 +6469,17 @@ static void FriendlyIndoorRefresh(void)
 {
     MenuEntry *value = &_menuEntries[kFriendlyIndoorValue];
 
-    value->fg = (uintptr_t)Indoor_FloorLabel(_gIndoorFriendlyFloor, _gIndoorFriendlyNoHalf);
+    value->fg = (uintptr_t)Indoor_FloorName(_gIndoorFriendlyFloor);
+    {   /* HALFWAY LINE RULE: ON / OFF under a floor, "-" (and not selectable) outdoors */
+        extern char _aOn[], _aOff[];
+        static char kDash[] = "-";
+        MenuEntry *rule = &_menuEntries[kFriendlyHalfwayValue];
+        const int16_t indoor = _gIndoorFriendlyFloor != INDOOR_OFF;
+        rule->fg = (uintptr_t)(!indoor ? kDash : _gIndoorFriendlyNoHalf ? _aOff : _aOn);
+        rule->isDisabled = (indoor && _friendlyOk == 0) ? 0 : 1;
+        rule->bgColor = (uint16_t)((rule->bgColor & 0xFFF0) +
+                                   (rule->isDisabled ? PINK_TO_BROWN_9 : FRIENDLY_ENTRY_BACK_COLOR));
+    }
     if (_gIndoorFriendlyFloor != INDOOR_OFF) {
         _pitchTypeOrSeason = 0;
         _friendlyPitchType = (uint16_t)Indoor_PitchTypeForFloor(_gIndoorFriendlyFloor);
@@ -6459,18 +6493,24 @@ static void FriendlyIndoorRefresh(void)
     }
 }
 
-/* The INDOOR button: OFF -> a floor -> the floor without the halfway rule -> OFF. */
+/* The HALFWAY LINE RULE button (its own row since 2026-12-01; until then a NO HALF step of
+ * the INDOOR button): ON, the keeper's throw over halfway is a free kick to the other side;
+ * OFF, it is not. Only under a floor. */
+__attribute__((used, externally_visible))
+void FriendlyHalfwayProc(MenuEntry *entry)
+{
+    if (_gIndoorFriendlyFloor == INDOOR_OFF)
+        return;
+    _gIndoorFriendlyNoHalf = !_gIndoorFriendlyNoHalf;
+    FriendlyIndoorRefresh();
+    CallDrawMenuItem(entry);
+}
+
+/* The INDOOR button: OFF -> each floor in turn (Indoor_NextFriendlyFloor) -> OFF. */
 __attribute__((used, externally_visible))
 void FriendlyIndoorProc(MenuEntry *entry)
 {
     int16_t was = _gIndoorFriendlyFloor;
-    if (was != INDOOR_OFF && !_gIndoorFriendlyNoHalf) {
-        _gIndoorFriendlyNoHalf = 1;             /* same floor, no halfway rule */
-        FriendlyIndoorRefresh();
-        CallDrawMenuItem(entry);
-        return;
-    }
-    _gIndoorFriendlyNoHalf = 0;
     _gIndoorFriendlyFloor = Indoor_NextFriendlyFloor(was);
     if (was == INDOOR_OFF) {
         s_outdoorPitchType = _friendlyPitchType;
@@ -6491,6 +6531,7 @@ void FriendlyIndoorProc(MenuEntry *entry)
     FriendlyIndoorRefresh();
     DrawNumbersOfSubstitutes();
     CallDrawMultipleItems(4, &_menuEntries[3]);    /* pitch rows 3-4, substitutes 5-6 */
+    CallDrawMenuItem(&_menuEntries[kFriendlyHalfwayValue]);
     CallDrawMenuItem(entry);
     /* (the hall's own menu music follows at the next menu frame: Indoor_MenuMusicFrame) */
 }

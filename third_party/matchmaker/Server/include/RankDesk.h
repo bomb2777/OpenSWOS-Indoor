@@ -22,7 +22,8 @@
 struct RankOptions
 {
     std::string keyFile;            // --rank-key: the secret (64 hex characters); empty: off
-    int ranking = 0;                // --rank-ranking: the API's ranking_id for create
+    int ranking = 0;                // --rank-ranking: the API's ranking_id for create (the list's first)
+    std::string rankingList;        // all of them, "16" or "16,17": open-matches' filter (the leagues')
     std::string api = "https://swos.swosunited.com";    // --rank-api (http:// for a test)
 };
 

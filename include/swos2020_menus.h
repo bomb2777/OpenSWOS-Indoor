@@ -14,7 +14,7 @@
     X(newsMenu, "swos2020/newsMenu", NewsMenu, 52) \
     X(messageMenu, "swos2020/messageMenu", MessageMenu, 11) \
     X(AboutMPMenu, "swos2020/AboutMPMenu", AboutMPMenuNS, 10) \
-    X(mpGameSetupMenu, "swos2020/mpGameSetupMenu", MpGameSetupMenu, 70) \
+    X(mpGameSetupMenu, "swos2020/mpGameSetupMenu", MpGameSetupMenu, 72) \
     X(matchMakingMenu, "swos2020/matchMakingMenu", MatchMakingMenu, 53) \
     X(openLobbyMenu, "swos2020/openLobbyMenu", OpenLobbyMenu, 9) \
     X(mpWaitingMenu, "swos2020/mpWaitingMenu", MpWaitingMenu, 7) \
@@ -287,6 +287,7 @@
     X(selectRanked) \
     X(selectRankedModeOption1) \
     X(selectSwitchCardsInjuries) \
+    X(selectSwitchHalfway) \
     X(selectSwitchKickoffSync) \
     X(selectSwitchShortPresses) \
     X(selectTeamDB1) \
@@ -539,8 +540,10 @@ enum {
     MpGameSetupMenu_switchKickoffSync = 67,
     MpGameSetupMenu_switchCardsInjuriesLabel = 68,
     MpGameSetupMenu_switchCardsInjuries = 69,
+    MpGameSetupMenu_switchHalfwayLabel = 70,
+    MpGameSetupMenu_switchHalfway = 71,
 };
-#define MpGameSetupMenu_numEntries 70
+#define MpGameSetupMenu_numEntries 72
 #define MpGameSetupMenu_kGS_ADJUSTY (0)
 #define MpGameSetupMenu_kGS_MaxRows (3)
 #define MpGameSetupMenu_kGS_ButtonY0 (25)

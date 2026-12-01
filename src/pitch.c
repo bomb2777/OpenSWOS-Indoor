@@ -433,6 +433,28 @@ static void indoorTileToPlanar(const uint8_t *chunky, uint8_t *planar)
     }
 }
 
+/* A planar tile turned a quarter counter-clockwise: what faced down (the top stand's fans, towards
+ * the pitch) faces right -- the left side stand's, towards the court -- and what faced up (the
+ * bottom stand's) faces left, the right stand's. (x, y) goes to (y, 15 - x). */
+static void indoorTurnTile(const uint8_t *src, uint8_t *dst)
+{
+    int16_t row, pl, x;
+    uint16_t out[16][8];
+    for (row = 0; row < 16; row++)
+        for (pl = 0; pl < 8; pl++)
+            out[row][pl] = 0;
+    for (row = 0; row < 16; row++)
+        for (pl = 0; pl < 8; pl++) {
+            const uint16_t w = BE_READ_U16(src + row * 16 + pl * 2);
+            for (x = 0; x < 16; x++)
+                if (w & (1u << (15 - x)))
+                    out[15 - x][pl] |= (uint16_t)(1u << (15 - row));
+        }
+    for (row = 0; row < 16; row++)
+        for (pl = 0; pl < 8; pl++)
+            BE_WRITE_U16(dst + row * 16 + pl * 2, out[row][pl]);
+}
+
 static void indoorTakeCrowd(uint16_t mapIndex)
 {
     int16_t t;
@@ -497,8 +519,8 @@ void LoadPitchMap(uint16_t mapIndex)
         uint32_t fileSize = 0;
         int16_t t;
         indoorTakeCrowd(mapIndex);          /* the stands' fans, before the buffer is the hall's */
-        LoadFileEx((uint8_t *)INDOOR_HALL_MAP, _pitchDatBuffer, &fileSize);
-        if (fileSize < PITCH_POINTER_COUNT * 4u + (INDOOR_CROWD_TILES + 1) * INDOOR_TILE_BYTES ||
+        LoadFileEx((uint8_t *)Indoor_HallMap(_gIndoorFloor), _pitchDatBuffer, &fileSize);
+        if (fileSize < PITCH_POINTER_COUNT * 4u + (INDOOR_SIDE_FAN_TILE + INDOOR_SIDE_FAN_TILES) * INDOOR_TILE_BYTES ||
             fileSize > PITCHFILE_MAX_SIZE) {
             _panicReasonCode = 3;           /* missing or not a map: as a map that does not fit */
             PanicHaltLoop();
@@ -509,6 +531,11 @@ void LoadPitchMap(uint16_t mapIndex)
             for (k = 0; k < INDOOR_TILE_BYTES; k++)
                 dst[k] = s_indoorCrowd[t][k];
         }
+        /* The side stands' own fans: the end stands' turned to face the court (indoor.h). */
+        for (t = 0; t < INDOOR_SIDE_FAN_TILES; t++)
+            indoorTurnTile(s_indoorCrowd[t < 4 ? t : 16 + t - 4],
+                           _pitchDatBuffer + PITCH_POINTER_COUNT * 4 +
+                           (uint32_t)(INDOOR_SIDE_FAN_TILE + t) * INDOOR_TILE_BYTES);
 #ifdef SWOS_SDL_BUILD
         s_pitchFileSize = fileSize;
 #endif

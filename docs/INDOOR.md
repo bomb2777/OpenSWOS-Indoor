@@ -400,6 +400,44 @@ change is behind `_gIndoor`, and nothing outside a friendly can set it.
    front two 20 further back (`Indoor_KickOffPlace`, in the starting tables' units), and
    every direction allowed (`_playerTurnFlags` 0xFF indoors, match_setup.c and game_timers.c:
    outdoors only sideways and forwards). NETPLAY_COMPAT 1017.
+5.11. **The owner's round after v0.0.5** (2026-12-01):
+   - **INDOOR by default** (`PROJECT_INDOOR_DEFAULT`, project_identity.h): the FRIENDLY screen's
+     INDOOR row on LINOLEUM the first time it opens in a run (`ShowFriendlyMenu`), the host's
+     lobby on LINOLEUM 5 FROM 5 (`OnlineMenus_EnterLobby`). Only those screens: a rig that plays
+     a friendly without them stays outdoors. `SWOS_LOBBY_INDOOR=0` makes a test's lobby outdoor
+     (the lobby test without it now plays indoors).
+   - **Free kicks:** a foul near a goal beside the box (outdoors a plain ST_FOUL) is a free kick
+     with the wall indoors (tackle_foul.c: the band reaches the goal line), so every free kick near
+     a goal has the two-man wall (`Indoor_WallSpot`); at any other (ST_FOUL) the defending team
+     goes behind the ball -- the free-kick distance + 4 on its goal's side, and no further forward
+     than its own half -- the players the tactic puts beyond that line pushed back into a 48 px
+     band behind it in their order (`Indoor_FreeKickDefence`, from UpdatePlayers' finalize).
+   - **The stands:** 4 rows behind each goal (was 5), 6 columns at each side (was 8); the camera
+     stops where they end (INDOOR_VIEW_*, INDOOR_HALL_*). The side stands still use the end
+     stands' tiles (left the top crowd's, right the bottom's): no SWOS pitch (Amiga, PC, SWOS 2020)
+     has side stands of its own to take.
+   - **Floors** (the owner: "artificial green a nice green, asphalt like asphalt, a bit dirty"):
+     `INDOOR_ASPHALT` 4 (PITCH_FROZEN) and `INDOOR_TURF` 5 (PITCH_NORMAL) beside LINOLEUM (HARD);
+     a map each (`Indoor_HallMap`: LINO / ASPH / TURF .MAP, the Amiga's `_A`), from
+     `make_indoor_hall.py --floor`: the same parquet hall, the court asphalt (the palette's greys
+     in a 48 px grain patch, dirt blotches placed once, the lines' paint worn) or grass (32 px
+     mowing stripes in entries 75/76, which `Indoor_CourtPalette` retints to #339944 / #44AA55
+     for the match, through the glass computed as for the teal). The button order is
+     `Indoor_NextFriendlyFloor` (OFF, LINOLEUM, ASPHALT, ARTIFICIAL GRASS, each with its NO HALF),
+     the lobby's PITCH TYPE the same (`next_pitch`); `Indoor_FloorDrawn` is what the lobby and
+     `Indoor_BeginMatch` take. `SWOS_LOBBY_FLOOR=<n>` sets the host's floor for a test.
+   - **HALFWAY LINE RULE** (the owner: its own option): a row of its own instead of the NO HALF
+     steps of the floor buttons -- FRIENDLY entries 13-14 under INDOOR (`FriendlyHalfwayProc`,
+     menu_data.h `entry13/14`, friendlyGameMenu.json; "-" outdoors), the lobby's fourth SWITCHES
+     row (`switchHalfway`, EXTRA_ENTRIES in import_swos2020_menus.py, `selectSwitchHalfway`).
+     Online it is still the NO HALF bit of PITCH TYPE (0x80): no wire change.
+   - **The side stands' own fans:** no SWOS pitch has side stands, so the end stands' fans are
+     turned a quarter at load (`indoorTurnTile`, pitch.c): the top crowd's 1-4 for the left
+     stand (facing right), the bottom crowd's 17-20 for the right one (facing left), into 8 blank
+     tiles after the map's others (`INDOOR_SIDE_FAN_TILE`: 27 on the PC's maps, 53 on the
+     Amiga's, after the greyed fans), listed in row 0 with their team for the kit colours, and
+     animated like the crowd (`fan_tile`, animated_patterns.c; outdoors exactly as before).
+   NETPLAY_COMPAT 1025.
 6. **Online** (2026-11-04) — done:
    - **The fork's own identity** (`include/project_identity.h`): `PROJECT_NETPLAY_TAG`
      `OPENSWOS-INDOOR`, `PROJECT_GGPO_GAME` `openswos-indoor`, and `NETPLAY_COMPAT` from
@@ -451,6 +489,16 @@ change is behind `_gIndoor`, and nothing outside a friendly can set it.
        says RANKED. Upstream's server takes the third part and ignores it (FRIENDLY shown), older
        games see no tag. The screen's title is `PROJECT_MATCHMAKING_TITLE`. `SWOS_MM_CREATE_TAG=R`
        tags a test's game (`HOST_ENV` of `scripts/relay_test.sh`).
+     - **REMEMBER LOGIN** (2026-12-01): after a log-in with the switch on, the site's API key --
+       never the password -- goes to `OOOLOGIN.TXT` in the player's folder (the name, then the
+       key). A LOGIN with that name and the password left empty (the field shows `********`,
+       `IndoorRanking_HasSavedLogin`) skips `auth` and checks the key with `open-matches`; a 401
+       deletes the file and asks for the password ("SAVED LOGIN EXPIRED"). Switching REMEMBER
+       LOGIN off deletes it too. Test: `SWOS_OOO_PASSWORD=` (empty) on a second lobby test run.
+     - **Leagues, prepared** (2026-12-01): `--rank-ranking` takes a list (`16,17`): `create` goes
+       into the first, `open-matches` sends them all as SWOS United's `ranking_id` filter (one id
+       or an array). The game logs the `league_matches` it gets after log-in (`[ooo] league
+       match: leg N against X`); selecting one (SELECT MATCH, LOBBY_MODE_LEAGUE) is not built yet.
      - **Logging the matchmaker connection**: `[mm] HH:MM:SS` lines in SWOS.log -- every message
        each way (the list broadcasts when they change), connecting, failing (and how long since the
        last poll), a screen that leaves the connection unserviced for over 3 s. The game says

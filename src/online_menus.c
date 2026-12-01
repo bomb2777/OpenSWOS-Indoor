@@ -21,6 +21,7 @@
 #include "test_rules.h"
 #include "world.h"            /* World_OnlineEnter / _Leave: online is 96/97 */
 #include "online_menus.h"
+#include "indoor_ranking.h"     /* (OpenSWOS-Indoor) REMEMBER LOGIN */
 #include "conti_view.h"
 #include "dos_mode.h"           /* the gameplay style: OPEN asks it, the lobby shows it */
 #include "project_identity.h"  /* PROJECT_HIDE_SWOS2020_EXTRAS */
@@ -269,6 +270,11 @@ static void server_save(void)
 static const char *password_text(void)
 {
     uint32_t i;
+#ifdef PROJECT_INDOOR_DEFAULT
+    /* (OpenSWOS-Indoor) REMEMBER LOGIN: a saved key for this name, so no password is typed */
+    if (!s_password[0] && IndoorRanking_HasSavedLogin(s_username))
+        return "********";
+#endif
     for (i = 0; s_password[i] && i < sizeof s_passwordShown - 1; i++) {
         char c = s_password[i];
         s_passwordShown[i] = !s_showPassword ? '*' : (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') :
@@ -443,7 +449,11 @@ static void logInMenuLogInContinue_OnSelect(void)
         return;
     if (Account_Enabled()) {
         /* The account first: checked off this thread, LOGIN's progress under the title. */
-        if (!s_username[0] || !s_password[0]) {
+        if (!s_username[0] || (!s_password[0]
+#ifdef PROJECT_INDOOR_DEFAULT
+                               && !IndoorRanking_HasSavedLogin(s_username)   /* (OpenSWOS-Indoor) */
+#endif
+                               )) {
             snprintf(s_loginLine, sizeof s_loginLine, "TYPE YOUR USERNAME AND PASSWORD");
             return;
         }
@@ -1109,12 +1119,26 @@ static void lobby_test_knobs(void)
         NetplayLobby_SetRules(&r);
     }
 
+    if (getenv("SWOS_LOBBY_INDOOR") && atoi(getenv("SWOS_LOBBY_INDOOR")) == 0 && NetplayLobby_IsHost()) {
+        LobbyRules r = *NetplayLobby_Rules();      /* (OpenSWOS-Indoor) =0: outdoors, the lobby's own start */
+        r.pitchType = 0xFFFF;
+        r.minSubs = 2;
+        r.maxSubs = 5;
+        NetplayLobby_SetRules(&r);
+    }
+    if (getenv("SWOS_LOBBY_FLOOR") && NetplayLobby_IsHost()) {    /* (OpenSWOS-Indoor) a floor: 1, 4, 5 */
+        LobbyRules r = *NetplayLobby_Rules();
+        r.pitchType = (uint16_t)(LOBBY_PITCH_INDOOR + atoi(getenv("SWOS_LOBBY_FLOOR")));
+        r.minSubs = 5;
+        r.maxSubs = 5;
+        NetplayLobby_SetRules(&r);
+    }
     if (getenv("SWOS_LOBBY_INDOOR") && atoi(getenv("SWOS_LOBBY_INDOOR")) >= 1 && NetplayLobby_IsHost()) {
         LobbyRules r = *NetplayLobby_Rules();
         r.pitchType = 0xFFFF;
         next_pitch(&r);                             /* RANDOM -> LINOLEUM, 5 FROM 5 */
         if (atoi(getenv("SWOS_LOBBY_INDOOR")) == 2)
-            next_pitch(&r);                         /* -> LINOLEUM NO HALF */
+            r.pitchType |= LOBBY_PITCH_NO_HALF;     /* HALFWAY LINE RULE OFF */
         NetplayLobby_SetRules(&r);
     }
 
@@ -1222,6 +1246,14 @@ void OnlineMenus_EnterLobby(int32_t player, const char *name)
         r.mode = (uint16_t)s_openMode;
         NetplayLobby_SetRules(&r);
     }
+#ifdef PROJECT_INDOOR_DEFAULT
+    if (player == 1) {      /* (OpenSWOS-Indoor) the host's lobby starts in the hall: LINOLEUM, 5 FROM 5 */
+        LobbyRules r = *NetplayLobby_Rules();
+        r.pitchType = 0xFFFF;
+        next_pitch(&r);
+        NetplayLobby_SetRules(&r);
+    }
+#endif
     s_peerTold = 0;
     Account_LobbyOpened(player == 1);
     lobby_test_knobs();
@@ -1295,8 +1327,8 @@ static const char *pitch_name(uint16_t pitch)
     extern const char _aNormal[], _aDry[], _aHard[];
     static const char *const names[7] = { _aFrozen, _aMuddy, _aWet, _aSoft, _aNormal, _aDry, _aHard };
     if (pitch >= LOBBY_PITCH_INDOOR && pitch != 0xFFFF)  /* INDOOR: the hall's floor */
-        return Indoor_FloorLabel((int16_t)((pitch & ~LOBBY_PITCH_NO_HALF) - LOBBY_PITCH_INDOOR),
-                                 (pitch & LOBBY_PITCH_NO_HALF) ? 1 : 0);
+        return Indoor_FloorName((int16_t)((pitch & ~LOBBY_PITCH_NO_HALF) - LOBBY_PITCH_INDOOR));
+                                            /* (the halfway rule: its own row, SWITCHES) */
     return pitch < 7 ? names[pitch] : _aRandom;
 }
 
@@ -1379,17 +1411,58 @@ static void lobby_layout(void)
     int32_t tactics = MpGameSetupMenu_tactics_00 + row;
     int32_t go = MpGameSetupMenu_go_00 + row;
 
+    /* (OpenSWOS-Indoor, the owner 2026-12-01) the rules a row higher each -- CUP right under GAME
+     * STYLE, GAME LENGTH, PITCH TYPE -- and under PITCH TYPE the HALFWAY LINE RULE, one button over
+     * the row (its label would not fit the 74-pixel column). The imported menu stays as it is,
+     * moved here each draw: counted up from SUBSTITUTES, which never moves (the loader's
+     * coordinates are not the JSON's), a row being SUBSTITUTES to FRAME DELAY. */
+    {
+        static const int32_t rows[4][3] = {
+            { MpGameSetupMenu_etPen1Label, MpGameSetupMenu_legOpt1, MpGameSetupMenu_etPen1 },  /* 4 up */
+            { MpGameSetupMenu_gameLength1Label, MpGameSetupMenu_gameLength1, -1 },             /* 3 up */
+            { MpGameSetupMenu_pitchType1Label, MpGameSetupMenu_pitchType1, -1 },               /* 2 up */
+            { -1, -1, -1 },
+        };
+        const MenuEntry *subs = entry_at(MpGameSetupMenu_subs1Label);
+        const MenuEntry *val = entry_at(MpGameSetupMenu_gameLength1);
+        const int16_t step = (int16_t)(entry_at(MpGameSetupMenu_ggpoFrameDelayLabel)->y - subs->y);   /* 13 */
+        MenuEntry *rule = entry_at(MpGameSetupMenu_switchHalfway);
+        int32_t r, k;
+        for (r = 0; r < 3; r++)
+            for (k = 0; k < 3; k++)
+                if (rows[r][k] >= 0)
+                    entry_at(rows[r][k])->y = (uint16_t)(subs->y - (4 - r) * step);
+        {   /* its label and its value, the columns of the rows above */
+            MenuEntry *label = entry_at(MpGameSetupMenu_switchHalfwayLabel);
+            const MenuEntry *lenLabel = entry_at(MpGameSetupMenu_gameLength1Label);
+            set_visible(MpGameSetupMenu_switchHalfwayLabel, 1);
+            set_visible(MpGameSetupMenu_switchHalfway, 1);
+            /* the row's width shared 3 : 1 (the owner), so the label has its full words */
+            const int16_t row = (int16_t)(val->x + val->dwWidth - lenLabel->x);
+            const int16_t gap = (int16_t)(val->x - lenLabel->x - lenLabel->dwWidth);
+            const int16_t labelW = (int16_t)(row * 3 / 4);
+            label->x = lenLabel->x;
+            label->y = (uint16_t)(subs->y - step);
+            label->dwWidth = (uint16_t)labelW;
+            label->fg = (uintptr_t)"HALFWAY LINE RULE";
+            label->bgColor = lenLabel->bgColor;
+            rule->x = (uint16_t)(lenLabel->x + labelW + gap);
+            rule->y = label->y;
+            rule->dwWidth = (uint16_t)(row - labelW - gap);
+        }
+    }
     lobby_nav(teams,   -1,      tactics, -1, MpGameSetupMenu_legOpt1);
     lobby_nav(tactics, teams,   go,      -1, MpGameSetupMenu_etPen1);
     lobby_nav(go,      tactics, -1,      -1, MpGameSetupMenu_etPen1);
     lobby_nav(MpGameSetupMenu_legOpt1, -1, MpGameSetupMenu_etPen1, teams, MpGameSetupMenu_gameLength1);
     lobby_nav(MpGameSetupMenu_etPen1, MpGameSetupMenu_legOpt1, -1, tactics, MpGameSetupMenu_gameLength1);
     lobby_nav(MpGameSetupMenu_gameLength1, -1, -1, MpGameSetupMenu_etPen1, MpGameSetupMenu_pitchType1);
-    lobby_nav(MpGameSetupMenu_pitchType1,  -1, -1, MpGameSetupMenu_gameLength1, MpGameSetupMenu_minSubs1);
+    lobby_nav(MpGameSetupMenu_pitchType1,  -1, -1, MpGameSetupMenu_gameLength1, MpGameSetupMenu_switchHalfway);
+    lobby_nav(MpGameSetupMenu_switchHalfway, -1, -1, MpGameSetupMenu_pitchType1, MpGameSetupMenu_minSubs1);
     lobby_nav(MpGameSetupMenu_minSubs1, -1, MpGameSetupMenu_maxSubs1,
-              MpGameSetupMenu_pitchType1, MpGameSetupMenu_ggpoFrameDelayDec);
+              MpGameSetupMenu_switchHalfway, MpGameSetupMenu_ggpoFrameDelayDec);
     lobby_nav(MpGameSetupMenu_maxSubs1, MpGameSetupMenu_minSubs1, -1,
-              MpGameSetupMenu_pitchType1, MpGameSetupMenu_ggpoFrameDelayInc);
+              MpGameSetupMenu_switchHalfway, MpGameSetupMenu_ggpoFrameDelayInc);
     /* FRAME DELAY: each player's own - and + (the value between puts it back to AUTO). */
     lobby_nav(MpGameSetupMenu_ggpoFrameDelayDec, -1, MpGameSetupMenu_ggpoFrameDelay_,
               MpGameSetupMenu_minSubs1, MpGameSetupMenu_cancel);
@@ -1414,9 +1487,10 @@ static void lobby_layout(void)
             lobby_nav(s_switchRows[i].entry, -1, right[i],
                       i ? s_switchRows[i - 1].entry : MpGameSetupMenu_liveCastUrlBtn,
                       i + 1 < LOBBY_SWITCH_ROWS ? s_switchRows[i + 1].entry : MpGameSetupMenu_cancel);
-        entry_at(MpGameSetupMenu_legOpt1)->leftEntry = (int8_t)MpGameSetupMenu_liveCastUrlBtn;
-        entry_at(MpGameSetupMenu_gameLength1)->leftEntry = (int8_t)MpGameSetupMenu_switchShortPresses;
+        entry_at(MpGameSetupMenu_legOpt1)->leftEntry = (int8_t)MpGameSetupMenu_switchShortPresses;
+        entry_at(MpGameSetupMenu_gameLength1)->leftEntry = (int8_t)MpGameSetupMenu_switchKickoffSync;
         entry_at(MpGameSetupMenu_pitchType1)->leftEntry = (int8_t)MpGameSetupMenu_switchKickoffSync;
+        entry_at(MpGameSetupMenu_switchHalfway)->leftEntry = (int8_t)MpGameSetupMenu_switchCardsInjuries;
         entry_at(MpGameSetupMenu_minSubs1)->leftEntry = (int8_t)MpGameSetupMenu_switchCardsInjuries;
         entry_at(MpGameSetupMenu_cancel)->upEntry = (int8_t)MpGameSetupMenu_switchCardsInjuries;
         entry_at(MpGameSetupMenu_cancel)->leftEntry = (int8_t)MpGameSetupMenu_switchCardsInjuries;
@@ -1442,9 +1516,9 @@ static void lobby_layout(void)
                   MpGameSetupMenu_scrollUp, MpGameSetupMenu_inputChatMsg);
         lobby_nav(MpGameSetupMenu_inputChatMsg, -1, MpGameSetupMenu_cancel,
                   MpGameSetupMenu_scrollDown, -1);
-        entry_at(MpGameSetupMenu_legOpt1)->leftEntry = (int8_t)MpGameSetupMenu_liveCastUrlBtn;
         entry_at(MpGameSetupMenu_gameLength1)->leftEntry = (int8_t)MpGameSetupMenu_scrollUp;
         entry_at(MpGameSetupMenu_pitchType1)->leftEntry = (int8_t)MpGameSetupMenu_scrollUp;
+        entry_at(MpGameSetupMenu_switchHalfway)->leftEntry = (int8_t)MpGameSetupMenu_scrollUp;
         entry_at(MpGameSetupMenu_minSubs1)->leftEntry = (int8_t)MpGameSetupMenu_scrollDown;
         entry_at(MpGameSetupMenu_cancel)->leftEntry = (int8_t)MpGameSetupMenu_inputChatMsg;
         for (i = 0; i < LOBBY_SWITCH_ROWS; i++) {
@@ -1955,6 +2029,14 @@ static void mpGameSetupMenu_OnDraw(void)
     for (row = 0; row < LOBBY_SWITCH_ROWS; row++)
         set_entry(s_switchRows[row].entry, (rules->switches & s_switchRows[row].sw) ? "ON" : "OFF",
                   host && open, host && open ? kLightBlue : kGray);
+    {   /* (OpenSWOS-Indoor) HALFWAY LINE RULE, the row under PITCH TYPE (lobby_layout): the NO HALF
+         * bit of the hall's PITCH TYPE (LOBBY_PITCH_NO_HALF) -- the rules' wire format as it was --
+         * ON the rule, OFF the bit, "-" outdoors; the host's to change */
+        const int32_t hall = rules->pitchType != 0xFFFF && rules->pitchType >= LOBBY_PITCH_INDOOR;
+        set_entry(MpGameSetupMenu_switchHalfway,
+                  !hall ? "-" : (rules->pitchType & LOBBY_PITCH_NO_HALF) ? "OFF" : "ON",
+                  host && open && hall, host && open && hall ? kLightBlue : kGray);
+    }
 
     if (host) {
         int32_t can = lobby_can_start();
@@ -2310,21 +2392,26 @@ static void change_rules(void (*edit)(LobbyRules *r))
 static void next_length(LobbyRules *r) { r->gameLength = (uint16_t)((r->gameLength + 1) % 4); }
 
 /* RANDOM, FROZEN .. HARD, RANDOM: the friendly menu's order (FriendlyPitchTypeProc); then
- * (OpenSWOS-Indoor) LINOLEUM, the hall, which sets SUBSTITUTES to 5 FROM 5 as the FRIENDLY
- * screen's INDOOR row does, then LINOLEUM NO HALF (no keeper's halfway rule), and leaving
- * them the lobby's 2 FROM 5. */
+ * (OpenSWOS-Indoor) the hall's floors -- LINOLEUM, ASPHALT, ARTIFICIAL GRASS (Indoor_NextFriendlyFloor's
+ * order; the halfway rule is its own row, SWITCHES' HALFWAY LINE RULE) -- the first setting
+ * SUBSTITUTES to 5 FROM 5 as the FRIENDLY screen's INDOOR row does, and leaving them the
+ * lobby's 2 FROM 5. */
 static void next_pitch(LobbyRules *r)
 {
     if (r->pitchType == 0xFFFF) {
         r->pitchType = LOBBY_PITCH_INDOOR + INDOOR_LINOLEUM;
         r->minSubs = 5;
         r->maxSubs = 5;
-    } else if (r->pitchType >= LOBBY_PITCH_INDOOR && !(r->pitchType & LOBBY_PITCH_NO_HALF)) {
-        r->pitchType |= LOBBY_PITCH_NO_HALF;    /* the same hall, no halfway rule */
     } else if (r->pitchType >= LOBBY_PITCH_INDOOR) {
-        r->pitchType = 0;
-        r->minSubs = 2;
-        r->maxSubs = 5;
+        const int16_t next = Indoor_NextFriendlyFloor((int16_t)((r->pitchType & ~LOBBY_PITCH_NO_HALF) - LOBBY_PITCH_INDOOR));
+        if (next != INDOOR_OFF) {
+            /* the next floor; HALFWAY LINE RULE (its own row) as it was */
+            r->pitchType = (uint16_t)(LOBBY_PITCH_INDOOR + next + (r->pitchType & LOBBY_PITCH_NO_HALF));
+        } else {
+            r->pitchType = 0;
+            r->minSubs = 2;
+            r->maxSubs = 5;
+        }
     } else {
         r->pitchType = r->pitchType >= 6 ? 0xFFFF : (uint16_t)(r->pitchType + 1);
     }
@@ -2380,6 +2467,12 @@ static void flip_cards_injuries(LobbyRules *r) { r->switches ^= NETPLAY_SW_CARDS
 static void selectSwitchShortPresses(void)  { change_rules(flip_short_presses); }
 static void selectSwitchKickoffSync(void)   { change_rules(flip_kickoff_sync); }
 static void selectSwitchCardsInjuries(void) { change_rules(flip_cards_injuries); }
+static void flip_halfway(LobbyRules *r)
+{
+    if (r->pitchType != 0xFFFF && r->pitchType >= LOBBY_PITCH_INDOOR)
+        r->pitchType ^= LOBBY_PITCH_NO_HALF;    /* (only in the hall) */
+}
+static void selectSwitchHalfway(void)       { change_rules(flip_halfway); }
 
 static void selectMPSettingStart(void)
 {
@@ -3057,6 +3150,7 @@ static const MenuSymbol k_handlers[] = {
     HANDLER(selectSwitchShortPresses),
     HANDLER(selectSwitchKickoffSync),
     HANDLER(selectSwitchCardsInjuries),
+    HANDLER(selectSwitchHalfway),
     HANDLER(selectMPSettingStart),
     HANDLER(selectMPSettingExit),
 

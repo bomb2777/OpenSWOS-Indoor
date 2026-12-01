@@ -37,6 +37,9 @@ char _aWood[]         = "WOOD";
 char _aLinoleum[]     = "LINOLEUM";
 char _aLinoleumNoHalf[] = "LINOL. NO HALF";     /* the keeper's throw over halfway allowed (fits the lobby's button) */
 char _aStone[]        = "STONE";
+char _aAsphalt[]      = "ASPHALT";          /* OpenSWOS-Indoor's floors (2026-12-01): FROZEN */
+char _aTurf[]         = "ART. GRASS";       /* artificial grass: NORMAL */
+char _aHalfwayRule[]  = "HALFWAY LINE RULE";  /* the keeper's throw over halfway (2026-12-01: its own row) */
 char _aBeachSand[]    = "BEACH SAND";
 /* OpenSWOS INDOOR: the five indoor tactics (indoor_tactics_data.c). */
 char _aIndoor221[]    = "2-2-1";

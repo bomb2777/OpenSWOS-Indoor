@@ -4,6 +4,26 @@ What this fork (`bomb2777/OpenSWOS-Indoor`, branch `indoor`) has added to OpenSW
 first. All of it applies only to a friendly played with INDOOR switched on; with it off, the
 game is upstream's. How it works in detail: [docs/INDOOR.md](docs/INDOOR.md).
 
+## 2026-12-01
+
+- **INDOOR is the default:** the FRIENDLY screen starts on LINOLEUM, and an online lobby starts
+  in the hall (LINOLEUM, 5 FROM 5) -- OFF / another pitch type still one click away.
+- **Remember login:** with REMEMBER LOGIN on, the game keeps a login key from swosunited.com
+  (never the password), so the next LOGIN needs no password. If the key expires (a login
+  somewhere else), the game asks for the password again.
+- **Free kicks:** near a goal (in front of the box or beside it) always a two-man wall; any other
+  free kick, the defending team goes behind the ball, at most into its own half, keeping the
+  order of its tactic.
+- **New floors:** ASPHALT (dark and a bit dirty; plays like a frozen pitch: fast and slippery)
+  and ARTIFICIAL GRASS (green with mowing stripes; plays like a normal pitch) beside LINOLEUM
+  (hard) -- on the FRIENDLY screen's INDOOR row and the lobby's PITCH TYPE.
+- **HALFWAY LINE RULE: ON / OFF** is its own row now (FRIENDLY: under INDOOR; the lobby: the
+  host's SWITCHES), for every floor -- no more "NO HALF" floors.
+- **The hall:** the stands are a row and two columns slimmer; the camera stops where they end.
+  The side stands have their own fans, turned towards the court.
+- Brought up to date with OpenSWOS (its national coach and World 2026-27 fixes). Older builds
+  can't play online against this one (compat 1025).
+
 ## 2026-11-28
 
 - **INDOOR MATCH MAKING:** the server's game list shows RANKED for a ranked game (instead of

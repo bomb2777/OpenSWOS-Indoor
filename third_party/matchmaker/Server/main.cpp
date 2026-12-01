@@ -87,7 +87,9 @@ int main(int argc, char** argv)
                      "  --rank-key  OpenSWOS-Indoor: the ranking desk -- games log in to SWOS United's\n"
                      "              site and report their ranked matches through this server\n"
                      "              (TCP, the same port number), sealed to this secret key\n"
-                     "  --rank-ranking  the ranking_id their matches go into (OOO Indoor: 16)\n"
+                     "  --rank-ranking  the ranking_id their matches go into (OOO Indoor: 16), or a\n"
+                     "              list (16,17): matches go into the first, the open-matches list\n"
+                     "              (the leagues') is filtered to all of them\n"
                      "  --rank-api  the API (default https://swos.swosunited.com; http:// for a test)\n"
                      "  --rank-keygen  write a new secret key to FILE, print its public key, exit\n"
                      "  --rank-selftest  the sealed messages' round trip, then exit\n";
@@ -125,7 +127,13 @@ int main(int argc, char** argv)
         } else if (a == "--rank-key" && i + 1 < argc) {
             rankOptions.keyFile = argv[++i];
         } else if (a == "--rank-ranking" && i + 1 < argc) {
-            rankOptions.ranking = atoi(argv[++i]);
+            // "16" or "16,17": create goes into the first, open-matches lists all of them
+            std::string list = argv[++i];
+            rankOptions.ranking = atoi(list.c_str());
+            rankOptions.rankingList.clear();
+            for (char c : list)
+                if ((c >= '0' && c <= '9') || c == ',')
+                    rankOptions.rankingList += c;
         } else if (a == "--rank-api" && i + 1 < argc) {
             rankOptions.api = argv[++i];
         } else if (a == "--rank-keygen" && i + 1 < argc) {

@@ -31,6 +31,7 @@ IndoorSimState g_indoorSim = { .markKind = -1 };
 
 extern const char _aOff[];
 extern char _aWood[], _aLinoleum[], _aStone[], _aBeachSand[], _aLinoleumNoHalf[];
+extern char _aAsphalt[], _aTurf[];
 
 extern uint16_t _gameType;
 extern uint16_t _trainingGame;
@@ -38,12 +39,14 @@ extern uint16_t _gamePitchTypeOrSeason;
 extern uint16_t _gamePitchType;
 
 /* SWOS's pitch types, as _gamePitchType counts them. */
-enum { PITCH_FROZEN = 0, PITCH_MUDDY = 1, PITCH_HARD = 6 };
+enum { PITCH_FROZEN = 0, PITCH_MUDDY = 1, PITCH_NORMAL = 4, PITCH_HARD = 6 };
 
 int16_t Indoor_PitchTypeForFloor(int16_t floor)
 {
     switch (floor) {
     case INDOOR_STONE: return PITCH_FROZEN;     /* polished stone plays like ice */
+    case INDOOR_ASPHALT: return PITCH_FROZEN;   /* fast and skidding (the owner, 2026-12-01) */
+    case INDOOR_TURF:  return PITCH_NORMAL;     /* artificial grass: a normal pitch */
     case INDOOR_SAND:  return PITCH_MUDDY;      /* the ball dies in it */
     default:           return PITCH_HARD;       /* wood, linoleum */
     }
@@ -56,6 +59,8 @@ const char *Indoor_FloorName(int16_t floor)
     case INDOOR_LINOLEUM: return _aLinoleum;
     case INDOOR_STONE:    return _aStone;
     case INDOOR_SAND:     return _aBeachSand;
+    case INDOOR_ASPHALT:  return _aAsphalt;
+    case INDOOR_TURF:     return _aTurf;
     default:              return _aOff;
     }
 }
@@ -67,11 +72,33 @@ const char *Indoor_FloorLabel(int16_t floor, int16_t noHalf)
     return Indoor_FloorName(floor);
 }
 
-/* Only linoleum is drawn so far, so the button toggles OFF <-> LINOLEUM. Adding a
- * floor is adding it here once its pitch exists. */
+int16_t Indoor_FloorDrawn(int16_t floor)
+{
+    return floor == INDOOR_LINOLEUM || floor == INDOOR_ASPHALT || floor == INDOOR_TURF;
+}
+
+const char *Indoor_HallMap(int16_t floor)
+{
+#ifdef SWOS_SDL_BUILD
+    return floor == INDOOR_ASPHALT ? "grafs_indoor/ASPH.MAP" :
+           floor == INDOOR_TURF    ? "grafs_indoor/TURF.MAP" : "grafs_indoor/LINO.MAP";
+#else
+    return floor == INDOOR_ASPHALT ? "grafs_indoor/ASPH_A.MAP" :
+           floor == INDOOR_TURF    ? "grafs_indoor/TURF_A.MAP" : "grafs_indoor/LINO_A.MAP";
+#endif
+}
+
+/* The drawn floors in the button's order: OFF, LINOLEUM, ASPHALT, ARTIFICIAL GRASS, OFF (each
+ * with its NO HALF step between: the menus). Adding a floor is adding it here once its map
+ * exists. */
 int16_t Indoor_NextFriendlyFloor(int16_t floor)
 {
-    return floor == INDOOR_OFF ? INDOOR_LINOLEUM : INDOOR_OFF;
+    switch (floor) {
+    case INDOOR_OFF:      return INDOOR_LINOLEUM;
+    case INDOOR_LINOLEUM: return INDOOR_ASPHALT;
+    case INDOOR_ASPHALT:  return INDOOR_TURF;
+    default:              return INDOOR_OFF;
+    }
 }
 
 /* The menus play the hall's music (SDL: TryPlayMusic, sound_indoor/menu.mp3; the Amiga keeps
@@ -173,7 +200,7 @@ void Indoor_BeginMatch(TeamFileEx *team1, TeamFileEx *team2)
 #endif
     if (_gameType != 0 || _trainingGame != 0)
         floor = INDOOR_OFF;
-    if (floor != INDOOR_LINOLEUM)       /* (the one floor drawn so far) */
+    if (!Indoor_FloorDrawn(floor))      /* (the floors drawn: LINOLEUM, ASPHALT, ARTIFICIAL GRASS) */
         return;
 
     _gIndoor = 1;
@@ -569,7 +596,7 @@ static void install_tactics(TeamFileEx *team1, TeamFileEx *team2)
  * line-up: nothing is sorted or given back here). */
 void Indoor_LobbyScreenBegin(int16_t floor)
 {
-    if (floor != INDOOR_LINOLEUM || s_tacticsInstalled)
+    if (!Indoor_FloorDrawn(floor) || s_tacticsInstalled)
         return;
     _gIndoor = 1;
     _gIndoorFloor = floor;
@@ -1000,6 +1027,15 @@ static const uint16_t kCourtTeal[4]  = { 0x188,     /* the court, #118888 */
                                                      * the areas two steps brighter so the
                                                      * bottom penalty area stands out (the
                                                      * owner, 2026-11-20) */
+/* ARTIFICIAL GRASS (2026-12-01, the owner: "a nice green"): its map draws the mowing stripes in
+ * the same two entries (make_indoor_hall.py), retinted to these greens. ASPHALT draws in the
+ * palette's own greys and needs none (75/76 are not in its map). */
+static const uint16_t kCourtTurf[2] = { 0x394,      /* the darker stripe, #339944 */
+                                        0x4A5 };    /* the lighter one, #44AA55 */
+static uint16_t court_base(int16_t k)
+{
+    return _gIndoorFloor == INDOOR_TURF && k < 2 ? kCourtTurf[k] : kCourtTeal[k];
+}
 static uint16_t s_courtSaved[4];
 static int16_t  s_courtTeal;
 
@@ -1030,9 +1066,9 @@ static uint16_t court_teal(int16_t k)
 {
 #ifdef SWOS_SDL_BUILD
     if (k == 2)
-        return glass_mix12(kCourtTeal[0]);
+        return glass_mix12(court_base(0));
     if (k == 3) {
-        uint16_t c = glass_mix12(kCourtTeal[1]), out = 0;
+        uint16_t c = glass_mix12(court_base(1)), out = 0;
         for (int16_t sh = 8; sh >= 0; sh -= 4) {
             int16_t n = (int16_t)(((c >> sh) & 15) + (sh == 8 ? 1 : 2));
             out |= (uint16_t)((n > 15 ? 15 : n) << sh);
@@ -1040,7 +1076,7 @@ static uint16_t court_teal(int16_t k)
         return out;
     }
 #endif
-    return kCourtTeal[k];
+    return court_base(k);
 }
 
 void Indoor_CourtPalette(uint16_t *pal)
@@ -1365,6 +1401,39 @@ void Indoor_FreeKickSpread(Sprite *player, const TeamGeneralInfo *team)
     x = (int16_t)(right ? _playerXQuadrantsCoordinates[1] : _playerXQuadrantsCoordinates[13]);
     if (right ? player->destX > x : player->destX < x)
         player->destX = x;
+}
+
+void Indoor_FreeKickDefence(Sprite *player, const TeamGeneralInfo *team)
+{
+    enum { kBand = 48 };                    /* the band the pushed-back players stand in */
+    const int16_t top = team == &_topTeamData;  /* defends the top goal: its own half is y < 449 */
+    int32_t limit, y, room;
+
+    if (!_gIndoor || _gameStatePl == ST_GAME_IN_PROGRESS || _gameState != ST_FOUL ||
+        team == _lastTeamPlayedBeforeBreak || player->playerOrdinal < 2 || player->cards < 0)
+        return;
+    y = player->destY;
+    if (top) {
+        limit = _foulYCoordinate - (INDOOR_FREE_KICK_DISTANCE + 4);
+        if (limit > 449 - 8)
+            limit = 449 - 8;
+        if (y <= limit)
+            return;
+        room = INDOOR_BOTTOM - limit;       /* how far forward the tactic could have put him */
+        if (room < 1)
+            room = 1;
+        player->destY = (int16_t)(limit - kBand + (int32_t)(y - limit) * kBand / room);
+    } else {
+        limit = _foulYCoordinate + (INDOOR_FREE_KICK_DISTANCE + 4);
+        if (limit < 449 + 8)
+            limit = 449 + 8;
+        if (y >= limit)
+            return;
+        room = limit - INDOOR_TOP;
+        if (room < 1)
+            room = 1;
+        player->destY = (int16_t)(limit + kBand - (int32_t)(limit - y) * kBand / room);
+    }
 }
 
 static void keeper_rule_disarm(void)

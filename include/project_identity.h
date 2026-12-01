@@ -32,6 +32,11 @@
 #define PROJECT_TEAM_FORMAT     "openswos-team"
 /* The public matchmaking server (and recorder, reports, team check): its host. */
 #define PROJECT_MM_HOST         "87.229.115.28"     /* OpenSWOS-Indoor: the owner's VPS (2026-11-27) */
+/* OpenSWOS-Indoor: INDOOR is where a FRIENDLY and an online lobby start (the owner, 2026-12-01):
+ * the FRIENDLY screen's INDOOR row on LINOLEUM the first time it opens (src/menus.c), the host's
+ * PITCH TYPE on LINOLEUM when the lobby opens (src/online_menus.c). Only those screens: a test rig
+ * that plays a friendly without them still plays outdoors, as upstream. */
+#define PROJECT_INDOOR_DEFAULT 1
 /* OpenSWOS-Indoor: the matchmaking screen's title (src/online_menus.c; unset: SWOS 2020's MATCH MAKING). */
 #define PROJECT_MATCHMAKING_TITLE "INDOOR MATCH MAKING"
 /* OpenSWOS-Indoor: the public key of that server's ranking desk (include/rank_proto.h; the secret

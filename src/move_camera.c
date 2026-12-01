@@ -330,8 +330,20 @@ offset_and_clamp_to_view:
         _inSubstitutesMenu == 0 && _leavingSubsMenu == 0 && _waitForPlayerToGoInTimer == 0) {
         int16_t minY = (int16_t)INDOOR_VIEW_TOP;
         int16_t maxY = (int16_t)(INDOOR_VIEW_BOTTOM - _sim_view_height);
+        /* On a wider display the picture is DRAWN wider than the simulation's 336 (display.h
+         * _sim_draw_width -- the width both players agreed online, so the camera stays the
+         * same on both), its left edge the camera scaled onto the wider pan (camera.c
+         * viewOriginX16: x * (672 - W) / (672 - 336)): those edges too must stay on the side
+         * stands, never the floor past them (the owner, 2026-12-01). */
         int16_t minX = (int16_t)INDOOR_HALL_LEFT;
         int16_t maxX = (int16_t)(INDOOR_HALL_RIGHT - _sim_view_width);
+        {
+            const int32_t w = _sim_draw_width, pan = 0x2A0 - _sim_view_width, wpan = 0x2A0 - w;
+            if (w > _sim_view_width && wpan > 0) {
+                minX = (int16_t)((INDOOR_HALL_LEFT * pan + wpan - 1) / wpan);
+                maxX = (int16_t)((INDOOR_HALL_RIGHT - w) * pan / wpan);
+            }
+        }
         if (maxX < minX)
             targetX = (int16_t)((INDOOR_HALL_LEFT + INDOOR_HALL_RIGHT - _sim_view_width) / 2);
         else if (targetX < minX)

@@ -217,6 +217,7 @@ extern void ExitPlayerMarketMenu(void);
 extern void ExitSelectTeams(void);
 extern void FillManagementRecordInfo(void);
 extern void FlipOnOff(void);
+extern void FriendlyHalfwayProc(void);
 extern void FriendlyIndoorProc(void);
 extern void FriendlyMenu(void);
 extern void FriendlyMenuInit(void);
@@ -498,6 +499,7 @@ extern char _aGateReceipts[];
 extern char _aGeneralRunning[];
 extern char _aGiveFreeTransf[];
 extern char _aGoals[];
+extern char _aHalfwayRule[];
 extern char _aHighestScorerL[];
 extern char _aHighlights[];
 extern char _aHighlights_0[];
@@ -542,6 +544,7 @@ extern char _aOff[];
 extern char _aOffers[];
 extern char _aOk[];
 extern char _aOldBalance[];
+extern char _aOn[];
 extern char _aOptions[];
 extern char _aOriginalCustom[];
 extern char _aOwnGoals[];
@@ -936,6 +939,7 @@ const MenuSymbol _menuSymbols[] = {
     { "ExitSelectTeams", (void*)ExitSelectTeams, SYM_FUNC },
     { "FillManagementRecordInfo", (void*)FillManagementRecordInfo, SYM_FUNC },
     { "FlipOnOff", (void*)FlipOnOff, SYM_FUNC },
+    { "FriendlyHalfwayProc", (void*)FriendlyHalfwayProc, SYM_FUNC },
     { "FriendlyIndoorProc", (void*)FriendlyIndoorProc, SYM_FUNC },
     { "FriendlyMenu", (void*)FriendlyMenu, SYM_FUNC },
     { "FriendlyMenuInit", (void*)FriendlyMenuInit, SYM_FUNC },
@@ -1214,6 +1218,7 @@ const MenuSymbol _menuSymbols[] = {
     { "_aGeneralRunning", (void*)_aGeneralRunning, SYM_STRING },
     { "_aGiveFreeTransf", (void*)_aGiveFreeTransf, SYM_STRING },
     { "_aGoals", (void*)_aGoals, SYM_STRING },
+    { "_aHalfwayRule", (void*)_aHalfwayRule, SYM_STRING },
     { "_aHighestScorerL", (void*)_aHighestScorerL, SYM_STRING },
     { "_aHighlights", (void*)_aHighlights, SYM_STRING },
     { "_aHighlights_0", (void*)_aHighlights_0, SYM_STRING },
@@ -1258,6 +1263,7 @@ const MenuSymbol _menuSymbols[] = {
     { "_aOffers", (void*)_aOffers, SYM_STRING },
     { "_aOk", (void*)_aOk, SYM_STRING },
     { "_aOldBalance", (void*)_aOldBalance, SYM_STRING },
+    { "_aOn", (void*)_aOn, SYM_STRING },
     { "_aOptions", (void*)_aOptions, SYM_STRING },
     { "_aOriginalCustom", (void*)_aOriginalCustom, SYM_STRING },
     { "_aOwnGoals", (void*)_aOwnGoals, SYM_STRING },

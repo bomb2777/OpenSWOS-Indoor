@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """make_indoor_hall.py -- the INDOOR hall's floor as a pitch map (docs/INDOOR.md, phase 5).
 
-    python3 scripts/make_indoor_hall.py [--src playground_v2.png] [--preview out.png] [--amiga]
+    python3 scripts/make_indoor_hall.py [--floor linoleum|asphalt|turf] [--src playground_v2.png]
+                                        [--preview out.png] [--amiga]
+
+The floors (2026-12-01): LINOLEUM (LINO.MAP, the court teal at play: indoor.c Indoor_CourtPalette),
+ASPHALT (ASPH.MAP: dark grey with grain and dirt, the lines worn) and ARTIFICIAL GRASS (TURF.MAP:
+mowing stripes in entries 75/76, which the match retints to two greens). The hall around the
+court is the same parquet for all three. Each with --amiga too (<name>_A.MAP).
 
 Writes bin/grafs_indoor/LINO.MAP: the blue linoleum court in a parquet hall, in the
 format of the game's own pitch maps (an 8-bitplane .MAP like grafs_aga/P2020_n.MAP), which
@@ -43,19 +49,18 @@ from PIL import Image, ImageDraw
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SWIS = os.path.expanduser("~/zz_max/projects/libgdx-swis-2022/core/assets/images/swis/hall/playground_v2.png")
-OUT = os.path.join(REPO, "bin", "grafs_indoor", "LINO.MAP")
-OUT_AMIGA = os.path.join(REPO, "bin", "grafs_indoor", "LINO_A.MAP")
+FLOOR_FILES = {"linoleum": "LINO", "asphalt": "ASPH", "turf": "TURF"}   # indoor.c Indoor_HallMap
 
 # include/indoor.h -- keep in step.
 HALF_W, HALF_L = 159, 241
-CROWD_ROWS = 5                                  # INDOOR_CROWD_ROWS
+CROWD_ROWS = 4                                  # INDOOR_CROWD_ROWS
 CROWD_TOP_ROW = (449 - HALF_L) // 16 - 2 - CROWD_ROWS  # INDOOR_CROWD_TOP_ROW: 6
 CROWD_BOTTOM_ROW = (449 + HALF_L + 16) // 16 + 1  # INDOOR_CROWD_BOTTOM_ROW: 45
 BOX_HALF_W, BOX_DEPTH = 74, 75
 # The sides of the hall (indoor.h, phase 5.1): the bench's right edge, the side stands.
 GLASS_LEFT, GLASS_RIGHT = 5, 5                    # INDOOR_GLASS_LEFT / _RIGHT (10 until 2026-11-04)
 BENCH_X = 336 - HALF_W - 14                       # INDOOR_BENCH_X: 163, where it stood by the 10 px glass
-SIDE_COLS = 8
+SIDE_COLS = 6
 SIDE_LEFT_COL = (BENCH_X - 16 - 5) // 16 - SIDE_COLS    # 0
 SIDE_RIGHT_COL = (336 + HALF_W + GLASS_RIGHT + 15) // 16  # 32
 SIDE_FIRST_ROW = CROWD_TOP_ROW + CROWD_ROWS             # 11
@@ -84,6 +89,12 @@ FAN_TILES = 27      # tile 0 and the crowd's 1-26, blank
 # tiles 27-52, the crowd seen through the top wall, filled at load from 1-26 (indoor.c,
 # Indoor_GlassCrowdTiles) -- the three rows of fans behind it use them, still.
 GLASS_CROWD = 26
+# The side stands' own fans (2026-12-01): no SWOS pitch has side stands, so the end stands'
+# fans are turned to face the court, at load (pitch.c, indoorSideFans): 8 more blanks after
+# the others (indoor.h INDOOR_SIDE_FAN_TILE: 27 on the PC's map, 53 on the Amiga's) -- the
+# left stand the top crowd's 1-4 turned (sitting, jumping: odd, even, as the animation wants),
+# the right one the bottom crowd's 17-20.
+SIDE_FANS = 8
 GLASS_GREY = 52                     # palette 52, 0x555 (indoor.c's)
 GLASS_RIM = 56                      # 0xBBB
 GLASS_H = 80                        # INDOOR_GLASS_HEIGHT
@@ -128,10 +139,74 @@ def nearest(pal, rgb):
     return bi
 
 
+def court_surface(floor, pal):
+    """The court's surface for ASPHALT and ARTIFICIAL GRASS, its size, in RGB the palette maps
+    exactly (entries picked, not approximated). Repeating patches, so the tiles stay few (the
+    Amiga's pitch buffer)."""
+    import random
+    w, h = 2 * HALF_W + 1, 2 * HALF_L + 1
+    img = Image.new("RGB", (w, h))
+    rnd = random.Random(1201)
+    if floor == "turf":
+        # Mowing stripes 32 px deep across the court, entries 75 and 76 (the match retints
+        # them to two greens: indoor.c), a few blades of the other shade in each.
+        a, b = pal[75], pal[76]
+        patch = [[None] * 32 for _ in range(64)]
+        for y in range(64):
+            base, other = (a, b) if y < 32 else (b, a)
+            for x in range(32):
+                patch[y][x] = other if rnd.random() < 0.06 else base
+        for y in range(h):
+            for x in range(w):
+                img.putpixel((x, y), patch[(y + (449 - HALF_L)) % 64][(x + LEFT) % 32])
+        return img
+    # Asphalt: a dark grey with grain, lighter stones, darker pits, and a dirty patch here and
+    # there (an oil stain, worn spots) -- dirty, the owner: "a bit dirty".
+    # (2026-12-01, the owner: "less grey small pixels -- more dark grey with a few random light
+    # grey pixels") a calm dark grey, a little darker grain, few light stones.
+    # (later the same day: "still too dark, light it up a bit") the base one step lighter,
+    # (85, 85, 85) -- palette 129, which main() maps it to: 52 has the same colour but is the
+    # Amiga's glass grey, which would vanish over it -- the grain around it.
+    base, grain_l, grain_d, stone, pit = pal[129], pal[184], pal[182], pal[54], pal[161]
+    dirt = pal[nearest(pal, (85, 68, 51))]
+    patch = [[base] * 48 for _ in range(48)]
+    for y in range(48):
+        for x in range(48):
+            r = rnd.random()
+            patch[y][x] = (grain_l if r < 0.03 else stone if r < 0.04 else grain_d if r < 0.10
+                           else pit if r < 0.12 else base)
+    for y in range(h):
+        for x in range(w):
+            img.putpixel((x, y), patch[(y + (449 - HALF_L)) % 48][(x + LEFT) % 48])
+    # The dirt: blotches, placed for good (not repeating), so the court is not a wallpaper.
+    for cx, cy, r in [(40, 70, 14), (250, 120, 10), (90, 300, 18), (210, 390, 12), (150, 200, 8),
+                      (30, 430, 9), (270, 330, 11)]:
+        for y in range(cy - r, cy + r + 1):
+            for x in range(cx - r, cx + r + 1):
+                if 0 <= x < w and 0 <= y < h and (x - cx) ** 2 + (y - cy) ** 2 <= r * r \
+                        and rnd.random() < 0.55:
+                    img.putpixel((x, y), dirt if rnd.random() < 0.6 else grain_d)
+    return img
+
+
+def wear_lines(img, pal):
+    """Asphalt's lines are paint, worn: a pixel here and there of the line shows the ground."""
+    import random
+    rnd = random.Random(77)
+    white = (255, 255, 255)
+    worn = [pal[54], pal[183], pal[55]]
+    px = img.load()
+    for y in range(TOP, BOTTOM + 1):
+        for x in range(LEFT, RIGHT + 1):
+            if px[x, y] == white and rnd.random() < 0.18:
+                px[x, y] = worn[rnd.randrange(3)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", default=SWIS)
     ap.add_argument("--preview", help="also write the floor as a PNG (in the game's colours)")
+    ap.add_argument("--floor", choices=sorted(FLOOR_FILES), default="linoleum")
     ap.add_argument("--amiga", action="store_true",
                     help="the Amiga's map, LINO_A.MAP: the glass at the ends baked in")
     args = ap.parse_args()
@@ -160,16 +235,23 @@ def main():
         for x in range(0, WORLD_W, 32):
             img.paste(patch, (x, y))
     d = ImageDraw.Draw(img)
-    d.rectangle([LEFT, TOP, RIGHT, BOTTOM], fill=court)
-    d.rectangle([CX - BOX_HALF_W, TOP, CX + BOX_HALF_W, TOP + BOX_DEPTH], fill=light, outline=line)
-    d.rectangle([CX - BOX_HALF_W, BOTTOM - BOX_DEPTH, CX + BOX_HALF_W, BOTTOM], fill=light, outline=line)
-    # The centre circle: the hall's ellipse (about 220 x 180 there), scaled.
-    rx, ry = round(110 * SCALE), round(90 * SCALE)
-    d.ellipse([CX - rx, CY - ry, CX + rx, CY + ry], fill=light, outline=line)
+    rx, ry = round(110 * SCALE), round(90 * SCALE)    # the centre circle (the hall's ellipse, scaled)
+    if args.floor == "linoleum":
+        d.rectangle([LEFT, TOP, RIGHT, BOTTOM], fill=court)
+        d.rectangle([CX - BOX_HALF_W, TOP, CX + BOX_HALF_W, TOP + BOX_DEPTH], fill=light, outline=line)
+        d.rectangle([CX - BOX_HALF_W, BOTTOM - BOX_DEPTH, CX + BOX_HALF_W, BOTTOM], fill=light, outline=line)
+        d.ellipse([CX - rx, CY - ry, CX + rx, CY + ry], fill=light, outline=line)
+    else:
+        img.paste(court_surface(args.floor, pal_rgb), (LEFT, TOP))
+        d.rectangle([CX - BOX_HALF_W, TOP, CX + BOX_HALF_W, TOP + BOX_DEPTH], outline=line)
+        d.rectangle([CX - BOX_HALF_W, BOTTOM - BOX_DEPTH, CX + BOX_HALF_W, BOTTOM], outline=line)
+        d.ellipse([CX - rx, CY - ry, CX + rx, CY + ry], outline=line)
     d.line([LEFT, CY, RIGHT, CY], fill=line)
     d.rectangle([LEFT, TOP, RIGHT, BOTTOM], outline=line)
     for y in (CY, TOP + PENALTY_SPOT, BOTTOM - PENALTY_SPOT):
         d.rectangle([CX - 1, y - 1, CX, y], fill=line)
+    if args.floor == "asphalt":
+        wear_lines(img, pal_rgb)
 
     # The top goal's frame and net, behind the goal line. A stadium paints its goals into
     # the pitch; the goal SPRITES only add what must be drawn over the players -- the
@@ -247,6 +329,8 @@ def main():
     d.line([gx1, TOP, gx1, BOTTOM], fill=rim)
 
     cache = {}
+    if args.floor == "asphalt":
+        cache[pal[129]] = 129       # the asphalt's grey, not 52 (the Amiga's glass): court_surface
     idx = [[0] * WORLD_W for _ in range(WORLD_H)]
     for y in range(WORLD_H):
         for x in range(WORLD_W):
@@ -275,7 +359,8 @@ def main():
                 idx[BOTTOM][x] = GLASS_RIM
 
     # Tiles: the blanks, then each distinct tile in map order.
-    blanks = FAN_TILES + (GLASS_CROWD if args.amiga else 0)
+    side_fan = FAN_TILES + (GLASS_CROWD if args.amiga else 0)    # INDOOR_SIDE_FAN_TILE
+    blanks = side_fan + SIDE_FANS
     tiles = [bytes(256)] * blanks
     seen = {}
     cells = []
@@ -290,7 +375,14 @@ def main():
     # The crowd's cells over the floor drawn there.
     def put(r, row):
         cells[r * COLS:(r + 1) * COLS] = row
-    put(0, ROW0)
+    row0 = list(ROW0)
+    # The turned fans are recoloured to the kits too: listed in row 0 with their team (cells
+    # 0-20 the top team's, 21-41 the bottom's), where the stadium's list has room.
+    for i, c in enumerate((15, 16, 17, 18)):
+        row0[c] = side_fan + i
+    for i, c in enumerate((21, 22, 39, 40)):
+        row0[c] = side_fan + 4 + i
+    put(0, row0)
     # Five rows deep (phase 5.3): the stadium's rows repeated, the three nearest the court
     # last at the top and first at the bottom -- those are the ones the fans animate in.
     top = [TOP_STAND[1], TOP_STAND[2]] + TOP_STAND
@@ -309,10 +401,10 @@ def main():
         r = SIDE_FIRST_ROW + i
         aisle = i % 10 == 5
         for k in range(SIDE_COLS):
-            cells[r * COLS + SIDE_LEFT_COL + k] = 9 if aisle else (1, 3)[(i + k) % 2]
+            cells[r * COLS + SIDE_LEFT_COL + k] = 9 if aisle else (side_fan, side_fan + 2)[(i + k) % 2]
             if r in DOOR_ROWS and SIDE_RIGHT_COL + k in DOOR_COLS:
                 continue                     # the players' door, drawn on the floor
-            cells[r * COLS + SIDE_RIGHT_COL + k] = 25 if aisle else (17, 19)[(i + k) % 2]
+            cells[r * COLS + SIDE_RIGHT_COL + k] = 25 if aisle else (side_fan + 4, side_fan + 6)[(i + k) % 2]
 
     def planar(t):
         out = bytearray()
@@ -328,7 +420,8 @@ def main():
 
     data = b"".join((n * 256).to_bytes(4, "big") for n in cells)
     data += b"".join(planar(t) for t in tiles)
-    out = OUT_AMIGA if args.amiga else OUT
+    out = os.path.join(REPO, "bin", "grafs_indoor",
+                       FLOOR_FILES[args.floor] + ("_A" if args.amiga else "") + ".MAP")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "wb").write(data)
     used = sorted({v for t in tiles[blanks:] for v in t})

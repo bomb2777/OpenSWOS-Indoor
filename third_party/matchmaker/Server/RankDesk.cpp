@@ -107,8 +107,8 @@ namespace
     }
 
     // The API call for a request, or false (with why) when the desk does not allow it.
-    bool BuildCall(const std::string& op, const Fields& f, int ranking, std::string* path,
-                   std::string* body, std::string* why)
+    bool BuildCall(const std::string& op, const Fields& f, int ranking, const std::string& rankingList,
+                   std::string* path, std::string* body, std::string* why)
     {
         auto has = [&](const char* k) { return f.count(k) != 0; };
         auto get = [&](const char* k) { auto it = f.find(k); return it == f.end() ? std::string() : it->second; };
@@ -183,7 +183,11 @@ namespace
             if (!only({"api_key"}))
                 return *why = "bad open-matches request", false;
             *path = "/api/open-matches";
-            *body = "{" + key() + "}";
+            // OpenSWOS-Indoor: only this server's rankings (SWOS United's filter, 2026-12-01:
+            // one id, or a list -- the leagues' beside OOO Indoor).
+            *body = "{" + key() + (rankingList.empty() ? std::string() :
+                    rankingList.find(',') == std::string::npos ? ",\"ranking_id\":" + rankingList
+                                                               : ",\"ranking_id\":[" + rankingList + "]") + "}";
             return true;
         }
         return *why = "unknown operation", false;
@@ -420,7 +424,9 @@ RankDesk::RankDesk(const RankOptions& options, Ledger& ledger) : m_options(optio
     Rank_PublicKey(m_secret, pub);
     Rank_ToHex(pub, pubHex);
     m_enabled = true;
-    std::cout << "[rank] on: " << options.api << ", ranking " << options.ranking << ", public key " << pubHex << "\n";
+    std::cout << "[rank] on: " << options.api << ", ranking " << options.ranking
+              << (options.rankingList.find(',') != std::string::npos ? " (listing " + options.rankingList + ")" : std::string())
+              << ", public key " << pubHex << "\n";
 }
 
 RankDesk::~RankDesk()
@@ -605,7 +611,7 @@ void RankDesk::Start(Connection& c)
         if (fields.count(f))
             job->logFields += std::string(" ") + f + "=" + fields[f].substr(0, 40);
     c.job = job;
-    if (!ok || !BuildCall(op, fields, m_options.ranking, &path, &body, &why))
+    if (!ok || !BuildCall(op, fields, m_options.ranking, m_options.rankingList, &path, &body, &why))
     {
         job->why = ok ? why : "bad request";
         job->answer = DeskError(job->why);

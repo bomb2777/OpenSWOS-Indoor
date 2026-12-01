@@ -2802,6 +2802,7 @@ not_in_penalty:
 
     finalize:
         Indoor_FreeKickSpread(player, team);     /* INDOOR: forwards out wide at a free kick */
+        Indoor_FreeKickDefence(player, team);    /* INDOOR: the defenders behind the ball */
         Indoor_KeeperOptions(player, team);      /* INDOOR: two come back for the keeper's ball */
         /* UpdatePlayerSpeed */
         UpdatePlayerSpeed(player, team);

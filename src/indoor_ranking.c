@@ -37,6 +37,8 @@
 #include "swos2020_menus.h"
 #include "project_identity.h"
 #include "mjson.h"
+#include "swos_io.h"
+#include "platform_sdl.h"     /* PlatformInitOptions: REMEMBER LOGIN */
 
 #include <SDL.h>
 #include <errno.h>
@@ -296,6 +298,78 @@ static char     s_apiKey[160];
 static int32_t  s_login;                 /* 0 idle, 1 asking, 2 good, -1 refused */
 static char     s_error[80];
 
+/* REMEMBER LOGIN (the owner, 2026-12-01): the site's API key -- never the password -- kept in the
+ * player's folder (OOOLOGIN.TXT: the username, then the key), so the next LOGIN needs no password.
+ * The site can make it invalid (a log-in elsewhere makes a new key): then the password again. */
+static char     s_savedUser[64], s_savedKey[160];
+static int32_t  s_savedLoaded;
+
+static void saved_path(char *out, uint32_t cap)
+{
+    snprintf(out, cap, "%s/OOOLOGIN.TXT", swos_user_dir());
+}
+
+static void saved_load(void)
+{
+    char path[1024];
+    FILE *f;
+    if (s_savedLoaded)
+        return;
+    s_savedLoaded = 1;
+    saved_path(path, sizeof path);
+    f = fopen(path, "r");
+    if (!f)
+        return;
+    if (fgets(s_savedUser, sizeof s_savedUser, f) && fgets(s_savedKey, sizeof s_savedKey, f)) {
+        s_savedUser[strcspn(s_savedUser, "\r\n")] = 0;
+        s_savedKey[strcspn(s_savedKey, "\r\n")] = 0;
+    } else {
+        s_savedUser[0] = s_savedKey[0] = 0;
+    }
+    fclose(f);
+}
+
+static void saved_forget(void)
+{
+    char path[1024];
+    saved_load();
+    s_savedUser[0] = s_savedKey[0] = 0;
+    saved_path(path, sizeof path);
+    remove(path);
+}
+
+static void saved_store(const char *user, const char *key)
+{
+    extern PlatformInitOptions *g_arcadeOpts;
+    char path[1024];
+    FILE *f;
+    if (!g_arcadeOpts || !g_arcadeOpts->netplay_remember) {
+        saved_forget();
+        return;
+    }
+    saved_load();
+    snprintf(s_savedUser, sizeof s_savedUser, "%s", user);
+    snprintf(s_savedKey, sizeof s_savedKey, "%s", key);
+    saved_path(path, sizeof path);
+    f = fopen(path, "w");
+    if (!f)
+        return;
+    fprintf(f, "%s\n%s\n", user, key);
+    fclose(f);
+}
+
+/* A saved key for this name (the menus type capitals; the site's names compare without case). */
+int32_t IndoorRanking_HasSavedLogin(const char *user)
+{
+    extern PlatformInitOptions *g_arcadeOpts;
+    saved_load();
+    if (s_savedKey[0] && g_arcadeOpts && !g_arcadeOpts->netplay_remember)
+        saved_forget();                 /* REMEMBER LOGIN turned off: the key goes too */
+    return user && user[0] && s_savedKey[0] && SDL_strcasecmp(user, s_savedUser) == 0;
+}
+
+static int32_t  s_validating;            /* LOGIN with the saved key: open-matches checks it */
+
 static int32_t  s_inLobby, s_host;
 static char     s_peer[LOBBY_NAME_MAX + 1];
 static int32_t  s_asking;                /* a create / add-leg under way */
@@ -404,6 +478,7 @@ static void pump(void)
             if (r->http == 200 && strcmp(status, "ok") == 0 &&
                 mjson_get_string(r->answer, (int)strlen(r->answer), "$.api_key", s_apiKey, sizeof s_apiKey) > 0) {
                 s_login = 2;
+                saved_store(s_user, s_apiKey);
                 /* Sessions an earlier run left open (a crash, a lost link): closed now, so
                  * their legs are scored. */
                 queue_request(K_OPEN_MATCHES, 0, 0, "open-matches\napi_key=%s\n", s_apiKey);
@@ -415,6 +490,35 @@ static void pump(void)
             }
             break;
         case K_OPEN_MATCHES:
+            if (s_validating) {
+                s_validating = 0;
+                if (r->http == 200 && strcmp(status, "ok") == 0) {
+                    s_login = 2;
+                } else {
+                    s_login = -1;
+                    s_apiKey[0] = 0;
+                    if (r->http == 401) {
+                        saved_forget();
+                        snprintf(s_error, sizeof s_error, "SAVED LOGIN EXPIRED - TYPE YOUR PASSWORD");
+                    } else {
+                        snprintf(s_error, sizeof s_error, "%s", why(r, status));
+                    }
+                    break;
+                }
+            }
+            /* League matches (not played yet, 2026-12-01): logged, so a league can be wired to
+             * SELECT MATCH later (LOBBY_MODE_LEAGUE, online_account.h). */
+            for (int32_t i = 0; i < 20; i++) {
+                char path[48], opp[40] = "";
+                uint32_t leg;
+                snprintf(path, sizeof path, "$.league_matches[%d].leg_id", (int)i);
+                leg = json_u32(r, path);
+                if (!leg)
+                    break;
+                snprintf(path, sizeof path, "$.league_matches[%d].opponent_username", (int)i);
+                mjson_get_string(r->answer, (int)strlen(r->answer), path, opp, sizeof opp);
+                fprintf(stderr, "[ooo] league match: leg %u against %s\n", (unsigned)leg, opp[0] ? opp : "?");
+            }
             for (int32_t i = 0; i < 10; i++) {
                 char path[48];
                 uint32_t id;
@@ -481,6 +585,17 @@ static void p_begin(const char *user, const char *password)
     snprintf(s_user, sizeof s_user, "%s", user);
     s_apiKey[0] = 0;
     s_error[0] = 0;
+    s_validating = 0;
+    if (!password[0] && IndoorRanking_HasSavedLogin(user)) {
+        /* REMEMBER LOGIN: the saved key, checked by asking for this player's open matches (which
+         * also closes what an earlier run left open). */
+        snprintf(s_apiKey, sizeof s_apiKey, "%s", s_savedKey);
+        s_validating = 1;
+        s_login = queue_request(K_OPEN_MATCHES, 0, 0, "open-matches\napi_key=%s\n", s_apiKey) ? 1 : -1;
+        if (s_login < 0)
+            snprintf(s_error, sizeof s_error, "BUSY - TRY AGAIN");
+        return;
+    }
     if (strchr(user, '\n') || strchr(password, '\n')) {
         s_login = -1;
         snprintf(s_error, sizeof s_error, "TYPE YOUR USERNAME AND PASSWORD");
@@ -552,7 +667,7 @@ static void p_lobbyOpened(int32_t host)
         NetplayLobby_SetRules(&r);
     }
     if (ranked_now())
-        notice(host ? "RANKED: OOO INDOOR RANKING - PITCH TYPE MUST BE LINOLEUM"
+        notice(host ? "RANKED: OOO INDOOR RANKING - PITCH TYPE MUST BE A HALL FLOOR"
                     : "RANKED: OOO INDOOR RANKING");
 }
 
@@ -581,7 +696,7 @@ static int32_t p_lobbyCanStart(void)
     rules = NetplayLobby_Rules();
     if (!in_hall(rules)) {
         if (!s_toldHall)
-            notice("RANKED IS PLAYED IN THE HALL: SET PITCH TYPE TO LINOLEUM");
+            notice("RANKED IS PLAYED IN THE HALL: SET PITCH TYPE TO A HALL FLOOR");
         s_toldHall = 1;
         return 0;
     }
@@ -711,5 +826,6 @@ void IndoorRanking_Register(void)
 
 #include "indoor_ranking.h"
 void IndoorRanking_Register(void) {}
+int32_t IndoorRanking_HasSavedLogin(const char *user) { (void)user; return 0; }
 
 #endif

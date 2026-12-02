@@ -45,6 +45,19 @@ public:
     // --rank-keygen FILE: a new secret into FILE (hex), its public key on stdout. 0 = done.
     static int KeyGen(const std::string& path);
 
+    // OpenSWOS-Indoor: the server's LOGIN for swosunited.com accounts only (--rank-require-login,
+    // 2026-12-02). A good log-in through this desk (auth/key) gets a TICKET in its answer --
+    // "T1|NAME|expiry|mac": the username, a Unix time 30 days on, and a BLAKE2b MAC with a key
+    // made from this server's secret, so only this server can make one -- which the game sends
+    // as its matchmaking LOGIN's user data (and keeps with its saved key). With RequireLogin on,
+    // User::TrySetNameAndLogIn lets in only a name with a valid ticket of that name (the case
+    // aside), and never keeps the ticket (the user data goes to every player's list).
+    static void RequireLogin(bool on);
+    static bool LoginRequired();
+    // "" when the ticket is good for the name, else why not (for the log).
+    static std::string CheckTicket(const std::string& name, const std::string& ticket);
+    static bool LooksLikeTicket(const std::string& data) { return data.rfind("T1|", 0) == 0; }
+
     struct Job;                     // (RankDesk.cpp)
 
 private:

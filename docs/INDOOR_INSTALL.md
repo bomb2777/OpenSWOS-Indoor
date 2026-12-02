@@ -52,7 +52,9 @@ Both players need the **same version** of OpenSWOS-Indoor to see each other onli
 
 ## Problems
 
-- **Login fails:** check username and password on swosunited.com. "THE SERVER TAKES NO RANKING
+- **Login fails:** check username and password on swosunited.com. "LOG IN WITH YOUR
+  SWOSUNITED.COM ACCOUNT" means the server let in no game without a real account log-in -- an
+  old version, or a log-in that did not go through. "THE SERVER TAKES NO RANKING
   REQUESTS" means the server is being updated -- try again later.
 - **Lost the server:** please send `SWOS.log` from your game folder (Documents\SWOS on Windows)
   with the time it happened.

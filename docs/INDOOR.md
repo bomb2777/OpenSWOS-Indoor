@@ -448,7 +448,7 @@ change is behind `_gIndoor`, and nothing outside a friendly can set it.
    - **Our own server** (since 2026-11-27; until then direct IP only): the main menu's
      MULTIPLAYER opens the online flow as upstream's does (`swos2020/logInMenu`: name, player
      list, lobby), against the fork's matchmaking server on the owner's VPS
-     (`PROJECT_MM_HOST` 87.229.115.28, port 19602; `SWOS_MM_HOST` / SWOS.ini `matchmaker=`
+     (`PROJECT_MM_HOST` 77.216.144.11 since 2026-12-02, 87.229.115.28 before, port 19602; `SWOS_MM_HOST` / SWOS.ini `matchmaker=`
      override it). The server is upstream's `third_party/matchmaker`, built here by
      `scripts/build_openswos_indoor_server.sh <version>` (static OpenSSL, glibc <= Debian 13's)
      into `dist/openswos_indoor_server-<version>.tar.gz`, which the owner's Ansible installs.
@@ -495,6 +495,19 @@ change is behind `_gIndoor`, and nothing outside a friendly can set it.
        `IndoorRanking_HasSavedLogin`) skips `auth` and checks the key with `open-matches`; a 401
        deletes the file and asks for the password ("SAVED LOGIN EXPIRED"). Switching REMEMBER
        LOGIN off deletes it too. Test: `SWOS_OOO_PASSWORD=` (empty) on a second lobby test run.
+     - **swosunited.com accounts only** (2026-12-02, `--rank-require-login`): a good `auth`
+       through the desk gets a **ticket** in its answer -- `T1|NAME|expiry|mac`, 30 days, a
+       BLAKE2b MAC under a key made from the server's secret (`RankDesk::CheckTicket`) -- which
+       the game sends as its matchmaking LOGIN's user data (`MmClient_SetLoginData`) and keeps
+       as `OOOLOGIN.TXT`'s third line with the saved key (an expired one asks for the password).
+       The server lets in only a name with a valid ticket of that name, never keeps the ticket
+       (the user data goes into every player's list), and says why it refused (an INFO the game
+       shows: "LOG IN WITH YOUR SWOSUNITED.COM ACCOUNT"). So no game without a real account --
+       an older build, `SWOS_RANK_KEY=off`, a self-built one -- gets onto it; local tests run
+       their own server without the option. Test: `SERVER_EXTRA="--rank-key ... --rank-api
+       http://127.0.0.1:18080 --rank-require-login" HOST_ENV=SWOS_OOO_PASSWORD=pw
+       JOIN_ENV=SWOS_OOO_PASSWORD=pw scripts/relay_test.sh` (with `scripts/fake_ooo_api.py`);
+       without JOIN_ENV the joiner is refused.
      - **Leagues, prepared** (2026-12-01): `--rank-ranking` takes a list (`16,17`): `create` goes
        into the first, `open-matches` sends them all as SWOS United's `ranking_id` filter (one id
        or an array). The game logs the `league_matches` it gets after log-in (`[ooo] league

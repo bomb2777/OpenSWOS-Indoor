@@ -15,6 +15,9 @@ RankDesk::~RankDesk() {}
 void RankDesk::Adopt(int, const std::string&, uint16_t) {}
 void RankDesk::Update() {}
 int RankDesk::KeyGen(const std::string&) { return 1; }
+void RankDesk::RequireLogin(bool) {}
+bool RankDesk::LoginRequired() { return false; }
+std::string RankDesk::CheckTicket(const std::string&, const std::string&) { return "no ranking desk"; }
 
 #else
 
@@ -369,11 +372,72 @@ namespace
 }
 
 // A call under way on its thread. The main loop reads `answer` once `done` is set.
+// ---- the matchmaking LOGIN's tickets (RankDesk.h) ----
+#include "../../monocypher/monocypher.h"
+#include <ctime>
+namespace
+{
+    uint8_t g_ticketKey[32];
+    bool    g_ticketKeyed = false;
+    bool    g_loginRequired = false;
+    const long kTicketDays = 30;
+
+    std::string Upper(std::string s)
+    {
+        for (char& c : s)
+            if (c >= 'a' && c <= 'z')
+                c = (char)(c - 'a' + 'A');
+        return s;
+    }
+
+    std::string TicketMac(const std::string& body)
+    {
+        uint8_t mac[16];
+        static const char digits[] = "0123456789abcdef";
+        std::string hex;
+        crypto_blake2b_keyed(mac, sizeof mac, g_ticketKey, sizeof g_ticketKey,
+                             (const uint8_t*)body.data(), body.size());
+        for (uint8_t b : mac)
+            hex += digits[b >> 4], hex += digits[b & 15];
+        return hex;
+    }
+
+    std::string MakeTicket(const std::string& user)
+    {
+        const std::string body = "T1|" + Upper(user) + "|" +
+                                 std::to_string((long long)std::time(nullptr) + kTicketDays * 86400);
+        return body + "|" + TicketMac(body);
+    }
+}
+
+void RankDesk::RequireLogin(bool on) { g_loginRequired = on; }
+bool RankDesk::LoginRequired() { return g_loginRequired && g_ticketKeyed; }
+
+std::string RankDesk::CheckTicket(const std::string& name, const std::string& ticket)
+{
+    if (!g_ticketKeyed)
+        return "no ranking desk";
+    if (!LooksLikeTicket(ticket))
+        return "no ticket";
+    const size_t a = 3, b = ticket.find('|', a), c = b == std::string::npos ? b : ticket.find('|', b + 1);
+    if (b == std::string::npos || c == std::string::npos)
+        return "a broken ticket";
+    const std::string body = ticket.substr(0, c), user = ticket.substr(a, b - a);
+    if (TicketMac(body) != ticket.substr(c + 1))
+        return "a forged ticket";
+    if (Upper(user) != Upper(name))
+        return "a ticket for " + user;
+    if (atoll(ticket.substr(b + 1, c - b - 1).c_str()) < (long long)std::time(nullptr))
+        return "an expired ticket";
+    return "";
+}
+
 struct RankDesk::Job
 {
     std::atomic<bool> done{false};
     uint8_t key[32] = {};
     std::string op, logFields;
+    std::string user;               // auth: the username, for its ticket
     std::string answer;             // the plain text sent back: status line + JSON
     int status = 0;
     std::string why;
@@ -424,6 +488,12 @@ RankDesk::RankDesk(const RankOptions& options, Ledger& ledger) : m_options(optio
     Rank_PublicKey(m_secret, pub);
     Rank_ToHex(pub, pubHex);
     m_enabled = true;
+    {   /* the tickets' key, made from the secret (never the secret itself) */
+        static const char kLabel[] = "OpenSWOS-Indoor login ticket";
+        crypto_blake2b_keyed(g_ticketKey, sizeof g_ticketKey, m_secret, sizeof m_secret,
+                             (const uint8_t*)kLabel, sizeof kLabel - 1);
+        g_ticketKeyed = true;
+    }
     std::cout << "[rank] on: " << options.api << ", ranking " << options.ranking
               << (options.rankingList.find(',') != std::string::npos ? " (listing " + options.rankingList + ")" : std::string())
               << ", public key " << pubHex << "\n";
@@ -521,6 +591,12 @@ void RankDesk::Update()
                 continue;
             Job& j = *c->job;
             std::string status = j.status ? JsonField(j.answer, "status") : "desk_error";
+            if (j.op == "auth" && j.status == 200 && status == "ok" && !j.user.empty())
+            {   // the matchmaking LOGIN's ticket, into the API's answer (RankDesk.h)
+                size_t end = j.answer.rfind('}');
+                if (end != std::string::npos)
+                    j.answer.insert(end, ",\"ticket\":" + JsonString(MakeTicket(j.user)));
+            }
             std::cout << Tag() << c->address << " " << j.op << j.logFields << " -> " << j.status
                       << " " << status << (j.why.empty() ? "" : " (" + j.why + ")") << " in "
                       << (now - j.startMs) << " ms\n";
@@ -605,6 +681,8 @@ void RankDesk::Start(Connection& c)
     bool ok = ParseRequest(text, &op, &fields);
     std::fill(text.begin(), text.end(), '\0');
     job->op = ok ? op : "?";
+    if (ok && op == "auth" && fields.count("username"))
+        job->user = fields["username"];
     // What the log may say of it: never the password or the key.
     for (const char* f : {"username", "opponent_username", "leg_id", "match_id", "score_own", "score_opponent",
                           "extra_time_own", "extra_time_opponent", "penalties_own", "penalties_opponent"})

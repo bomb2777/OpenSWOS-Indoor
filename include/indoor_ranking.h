@@ -14,4 +14,9 @@ void IndoorRanking_Register(void);
 #include <stdint.h>
 int32_t IndoorRanking_HasSavedLogin(const char *user);
 
+/* A test's log-in (--matchmaker-menu has no LOGIN screen): with SWOS_OOO_PASSWORD set, this name
+ * logs in to the site through the server, waiting for the answer, so the matchmaking LOGIN after
+ * it carries the ticket as a player's would (the server's --rank-require-login). */
+void IndoorRanking_TestLogin(const char *name);
+
 #endif

@@ -43,6 +43,7 @@
 #include <SDL.h>
 #include <errno.h>
 #include <stdarg.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -301,8 +302,20 @@ static char     s_error[80];
 /* REMEMBER LOGIN (the owner, 2026-12-01): the site's API key -- never the password -- kept in the
  * player's folder (OOOLOGIN.TXT: the username, then the key), so the next LOGIN needs no password.
  * The site can make it invalid (a log-in elsewhere makes a new key): then the password again. */
-static char     s_savedUser[64], s_savedKey[160];
+static char     s_savedUser[64], s_savedKey[160], s_savedTicket[192];
 static int32_t  s_savedLoaded;
+/* The matchmaking LOGIN's ticket (2026-12-02: the fork's server lets in swosunited.com accounts
+ * only): the ranking desk adds it to a good log-in's answer ("T1|NAME|expiry|mac", RankDesk.h),
+ * the game hands it to the next LOGIN (MmClient_SetLoginData) and keeps it with the saved key (the
+ * file's third line). Good for 30 days: an expired one asks for the password again. */
+static char     s_ticket[192];
+
+/* A ticket's expiry (its third field), 0 when it has none. */
+static int64_t ticket_expiry(const char *t)
+{
+    const char *a = strchr(t, '|'), *b = a ? strchr(a + 1, '|') : NULL;
+    return (strncmp(t, "T1|", 3) == 0 && b) ? (int64_t)strtoll(b + 1, NULL, 10) : 0;
+}
 
 static void saved_path(char *out, uint32_t cap)
 {
@@ -323,8 +336,11 @@ static void saved_load(void)
     if (fgets(s_savedUser, sizeof s_savedUser, f) && fgets(s_savedKey, sizeof s_savedKey, f)) {
         s_savedUser[strcspn(s_savedUser, "\r\n")] = 0;
         s_savedKey[strcspn(s_savedKey, "\r\n")] = 0;
+        if (!fgets(s_savedTicket, sizeof s_savedTicket, f))
+            s_savedTicket[0] = 0;       /* (a file from before the tickets) */
+        s_savedTicket[strcspn(s_savedTicket, "\r\n")] = 0;
     } else {
-        s_savedUser[0] = s_savedKey[0] = 0;
+        s_savedUser[0] = s_savedKey[0] = s_savedTicket[0] = 0;
     }
     fclose(f);
 }
@@ -333,12 +349,12 @@ static void saved_forget(void)
 {
     char path[1024];
     saved_load();
-    s_savedUser[0] = s_savedKey[0] = 0;
+    s_savedUser[0] = s_savedKey[0] = s_savedTicket[0] = 0;
     saved_path(path, sizeof path);
     remove(path);
 }
 
-static void saved_store(const char *user, const char *key)
+static void saved_store(const char *user, const char *key, const char *ticket)
 {
     extern PlatformInitOptions *g_arcadeOpts;
     char path[1024];
@@ -350,11 +366,12 @@ static void saved_store(const char *user, const char *key)
     saved_load();
     snprintf(s_savedUser, sizeof s_savedUser, "%s", user);
     snprintf(s_savedKey, sizeof s_savedKey, "%s", key);
+    snprintf(s_savedTicket, sizeof s_savedTicket, "%s", ticket);
     saved_path(path, sizeof path);
     f = fopen(path, "w");
     if (!f)
         return;
-    fprintf(f, "%s\n%s\n", user, key);
+    fprintf(f, "%s\n%s\n%s\n", user, key, ticket);
     fclose(f);
 }
 
@@ -478,7 +495,10 @@ static void pump(void)
             if (r->http == 200 && strcmp(status, "ok") == 0 &&
                 mjson_get_string(r->answer, (int)strlen(r->answer), "$.api_key", s_apiKey, sizeof s_apiKey) > 0) {
                 s_login = 2;
-                saved_store(s_user, s_apiKey);
+                s_ticket[0] = 0;
+                mjson_get_string(r->answer, (int)strlen(r->answer), "$.ticket", s_ticket, sizeof s_ticket);
+                MmClient_SetLoginData(s_ticket);
+                saved_store(s_user, s_apiKey, s_ticket);
                 /* Sessions an earlier run left open (a crash, a lost link): closed now, so
                  * their legs are scored. */
                 queue_request(K_OPEN_MATCHES, 0, 0, "open-matches\napi_key=%s\n", s_apiKey);
@@ -586,9 +606,18 @@ static void p_begin(const char *user, const char *password)
     s_apiKey[0] = 0;
     s_error[0] = 0;
     s_validating = 0;
+    MmClient_SetLoginData("");
     if (!password[0] && IndoorRanking_HasSavedLogin(user)) {
         /* REMEMBER LOGIN: the saved key, checked by asking for this player's open matches (which
-         * also closes what an earlier run left open). */
+         * also closes what an earlier run left open) -- and its ticket for the server's LOGIN,
+         * while it is good (a minute's margin). */
+        if (ticket_expiry(s_savedTicket) < (int64_t)time(NULL) + 60) {
+            saved_forget();
+            s_login = -1;
+            snprintf(s_error, sizeof s_error, "SAVED LOGIN EXPIRED - TYPE YOUR PASSWORD");
+            return;
+        }
+        MmClient_SetLoginData(s_savedTicket);
         snprintf(s_apiKey, sizeof s_apiKey, "%s", s_savedKey);
         s_validating = 1;
         s_login = queue_request(K_OPEN_MATCHES, 0, 0, "open-matches\napi_key=%s\n", s_apiKey) ? 1 : -1;
@@ -669,6 +698,18 @@ static void p_lobbyOpened(int32_t host)
     if (ranked_now())
         notice(host ? "RANKED: OOO INDOOR RANKING - PITCH TYPE MUST BE A HALL FLOOR"
                     : "RANKED: OOO INDOOR RANKING");
+}
+
+void IndoorRanking_TestLogin(const char *name)
+{
+    const char *password = getenv("SWOS_OOO_PASSWORD");
+    if (!password || !name || !name[0])
+        return;
+    p_begin(name, password);
+    drain(15000);
+    pump();
+    fprintf(stderr, "[ooo] test log-in %s: %s%s\n", name, s_login == 2 ? "good" : "refused ",
+            s_login == 2 ? (s_ticket[0] ? ", a ticket" : ", no ticket") : s_error);
 }
 
 static void p_lobbyPeer(const char *name)
@@ -826,6 +867,7 @@ void IndoorRanking_Register(void)
 
 #include "indoor_ranking.h"
 void IndoorRanking_Register(void) {}
+void IndoorRanking_TestLogin(const char *name) { (void)name; }
 int32_t IndoorRanking_HasSavedLogin(const char *user) { (void)user; return 0; }
 
 #endif

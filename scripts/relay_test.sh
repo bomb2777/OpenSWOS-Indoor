@@ -129,7 +129,8 @@ else
     [ -n "$BLOCK" ] && SERVER_ARGS+=(--relay-fallback)     # off by default on a server
     [ "$RECORD" = 1 ] && SERVER_ARGS+=(--record --recordings "$OUT/recordings")
     [ "$REPORTS" = 1 ] && SERVER_ARGS+=(--reports "$OUT/reports")
-    "$SERVER" "$PORT" "${SERVER_ARGS[@]}" --ledger "$OUT/ledger.jsonl" > "$OUT/server.log" 2>&1 &
+    # SERVER_EXTRA: more options for it (OpenSWOS-Indoor: the ranking desk, --rank-require-login)
+    "$SERVER" "$PORT" "${SERVER_ARGS[@]}" ${SERVER_EXTRA:-} --ledger "$OUT/ledger.jsonl" > "$OUT/server.log" 2>&1 &
     SERVER_PID=$!
     trap 'kill -INT $SERVER_PID 2>/dev/null' EXIT
     for _ in $(seq 1 50); do

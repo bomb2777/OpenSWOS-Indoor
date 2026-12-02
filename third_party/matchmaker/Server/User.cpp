@@ -1,4 +1,5 @@
 #include "User.h"
+#include "RankDesk.h"
 #include "Message.h"
 #include "Connections.h"
 #include "Sender.h"
@@ -31,8 +32,24 @@ void User::SendInfoMessage(const std::string& msg) const{
     Message::Make(MessageType::Info, msg).OnData(SendTo(m_peer));
 }
 
-bool User::TrySetNameAndLogIn(const std::string& name, const std::string& userData)
+bool User::TrySetNameAndLogIn(const std::string& name, const std::string& userDataIn)
 {
+    // OpenSWOS-Indoor: swosunited.com accounts only (--rank-require-login): the LOGIN's user
+    // data must be this server's ticket for this name (RankDesk.h). The ticket is never kept:
+    // the user data goes into every player's list.
+    std::string userData = userDataIn;
+    if (RankDesk::LoginRequired())
+    {
+        const std::string why = RankDesk::CheckTicket(name, userData);
+        if (!why.empty())
+        {
+            std::cout << ToReadableString(m_peer->address) << " LOGIN " << name << " refused: " << why << "\n";
+            DisconnectUser("LOG IN WITH YOUR SWOSUNITED.COM ACCOUNT");
+            return false;
+        }
+    }
+    if (RankDesk::LooksLikeTicket(userData))
+        userData.clear();
     if (!m_connections->VerifyName(name))
     {
         DisconnectUser("Username already in use");

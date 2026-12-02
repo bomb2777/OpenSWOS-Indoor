@@ -209,6 +209,10 @@ static int32_t  s_enetUp;
 
 /* ---- small helpers -------------------------------------------------------- */
 
+/* (OpenSWOS-Indoor) */
+static char s_loginData[192];   /* MmClient_SetLoginData: the LOGIN's user data */
+static char s_refusal[96];      /* the server's words before it dropped us (a refused LOGIN) */
+
 /* At most `len` bytes of src, and none past its end: a string may be given with the room its
  * copy has as its length. */
 static void copy_str(char *dst, int32_t cap, const char *src, int32_t len)
@@ -745,6 +749,7 @@ int32_t MmClient_Connect(const char *host, uint16_t port,
 
     s_mm.state = MM_CONNECTING;
     s_mm.failure = MM_FAIL_NONE;
+    s_refusal[0] = 0;
     s_mm.connectStartMs = enet_time_get();
     s_mm.lastPollMs = s_mm.connectStartMs;
     mm_log("connecting to %s:%u as %s (%s)", host && host[0] ? host : MM_DEFAULT_HOST, (unsigned)addr.port,
@@ -824,6 +829,12 @@ static void handle_packet(const char *data, size_t len)
     }
     if ((body = match_header(data, len, H_START, &blen)) != NULL) {
         parse_start(body, blen);
+        return;
+    }
+    if ((body = match_header(data, len, H_INFO, &blen)) != NULL) {
+        /* (OpenSWOS-Indoor) a refused LOGIN's reason, sent just before the server drops us */
+        if (blen >= 6 && strncmp(body, "LOG IN", 6) == 0)
+            copy_str(s_refusal, sizeof s_refusal, body, (int32_t)(blen < sizeof s_refusal - 1 ? blen : sizeof s_refusal - 1));
         return;
     }
     if ((body = match_header(data, len, H_LOGIN, &blen)) != NULL) {
@@ -907,10 +918,11 @@ static void mm_service(uint32_t timeoutMs)
             send_text(H_VERSION, s_mm.gameId);
             send_local_addresses();
             {
-                char login[MM_NAME_MAX * 2];
-                /* LOGIN:<name>:<userData>. We send no user data; the colon still
-                 * has to be there, because the server splits on it. */
-                snprintf(login, sizeof login, "%s:", s_mm.userName);
+                char login[MM_NAME_MAX + 200];
+                /* LOGIN:<name>:<userData>. The user data is empty (the colon still has to be
+                 * there: the server splits on it) -- or (OpenSWOS-Indoor) the ranking desk's
+                 * ticket, which the fork's server asks for (MmClient_SetLoginData). */
+                snprintf(login, sizeof login, "%s:%s", s_mm.userName, s_loginData);
                 send_text(H_LOGIN, login);
             }
             break;
@@ -950,6 +962,8 @@ const char *MmClient_UserName(void) { return s_mm.userName; }
 
 const char *MmClient_FailureText(void)
 {
+    if (s_refusal[0] && (s_mm.failure == MM_FAIL_LOST || s_mm.failure == MM_FAIL_NO_ANSWER))
+        return s_refusal;           /* the server's own words (a refused LOGIN) */
     switch (s_mm.failure) {
     case MM_FAIL_NONE:        return "";
     case MM_FAIL_UNAVAILABLE: return "NETPLAY NOT BUILT IN";
@@ -1038,6 +1052,11 @@ int32_t MmClient_CreateGame(void)
         send_text(H_CREATE, "2,2");
     }
     return 0;
+}
+
+void MmClient_SetLoginData(const char *data)
+{
+    copy_str(s_loginData, sizeof s_loginData, data ? data : "", data ? (int32_t)strlen(data) : 0);
 }
 
 void MmClient_SetCreateTag(const char *tag)
@@ -1355,6 +1374,7 @@ const MmGame *MmClient_OpenGames(int32_t *count) { if (count) *count = 0; return
 const MmGameInfo *MmClient_GameInfo(void) { return NULL; }
 int32_t MmClient_CreateGame(void) { return 1; }
 void    MmClient_SetCreateTag(const char *tag) { (void)tag; }
+void    MmClient_SetLoginData(const char *data) { (void)data; }
 int32_t MmClient_JoinGame(const char *owner) { (void)owner; return 1; }
 int32_t MmClient_Approve(const char *player) { (void)player; return 1; }
 int32_t MmClient_Eject(const char *player) { (void)player; return 1; }

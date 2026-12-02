@@ -129,6 +129,11 @@ const MmGameInfo *MmClient_GameInfo(void);
 int32_t MmClient_CreateGame(void);
 /* The next CREATE's tag (letters only, up to 7; "" none): see MmGame.tag. */
 void    MmClient_SetCreateTag(const char *tag);
+/* (OpenSWOS-Indoor) What the next LOGIN carries as its user data: the ranking desk's ticket
+ * (include/rank_proto.h, the fork's server: swosunited.com accounts only); "" none. Kept across
+ * connects until set again. A server that refuses the LOGIN for it says so, and
+ * MmClient_FailureText gives its words. */
+void    MmClient_SetLoginData(const char *data);
 int32_t MmClient_JoinGame(const char *owner);
 int32_t MmClient_Approve(const char *player);
 int32_t MmClient_Eject(const char *player);

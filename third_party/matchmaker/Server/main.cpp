@@ -92,6 +92,8 @@ int main(int argc, char** argv)
                      "              (the leagues') is filtered to all of them\n"
                      "  --rank-api  the API (default https://swos.swosunited.com; http:// for a test)\n"
                      "  --rank-keygen  write a new secret key to FILE, print its public key, exit\n"
+                     "  --rank-require-login  swosunited.com accounts only: a LOGIN needs the ticket\n"
+                     "              the desk gave that name's log-in (with --rank-key)\n"
                      "  --rank-selftest  the sealed messages' round trip, then exit\n";
         return 2;
     };
@@ -138,6 +140,8 @@ int main(int argc, char** argv)
             rankOptions.api = argv[++i];
         } else if (a == "--rank-keygen" && i + 1 < argc) {
             return RankDesk::KeyGen(argv[++i]);
+        } else if (a == "--rank-require-login") {
+            RankDesk::RequireLogin(true);
         } else if (a == "--rank-selftest") {
             int r = Rank_SelfTest();
             std::cout << "rank selftest " << (r ? "FAILED " + std::to_string(r) : std::string("passed")) << "\n";

@@ -4,6 +4,13 @@ What this fork (`bomb2777/OpenSWOS-Indoor`, branch `indoor`) has added to OpenSW
 first. All of it applies only to a friendly played with INDOOR switched on; with it off, the
 game is upstream's. How it works in detail: [docs/INDOOR.md](docs/INDOOR.md).
 
+## 2026-12-02
+
+- **Online needs a swosunited.com account:** the server now lets in only players logged in
+  with their swosunited.com account (it checks this itself). REMEMBER LOGIN keeps working for
+  30 days, then the password is asked once again.
+- **New server address** (77.216.144.11).
+
 ## 2026-12-01
 
 - **INDOOR is the default:** the FRIENDLY screen starts on LINOLEUM, and an online lobby starts

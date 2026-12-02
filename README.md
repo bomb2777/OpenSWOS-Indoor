@@ -11,7 +11,7 @@
 INDOOR is inspired by the indoor mode of *FIFA: Road to World Cup 98* and by *Sensible World of
 Soccer 96/97*.
 
-<p align="center"><b><a href="https://github.com/bomb2777/OpenSWOS-Indoor/releases/tag/v0.0.5">Download the latest release: v0.0.5</a></b></p>
+<p align="center"><b><a href="https://github.com/bomb2777/OpenSWOS-Indoor/releases/latest">Download the latest release</a></b></p>
 
 <p align="center"><img src="docs/images/screenshots/indoor_linoleum_1.png" alt="An indoor match on linoleum" width="640"></p>
 
@@ -54,7 +54,7 @@ What changed in each version: [INDOOR_CHANGELOG.md](INDOOR_CHANGELOG.md).
 ## Install (Windows)
 
 1. **Download** the Windows package of the latest release from the
-   **[v0.0.5 release page](https://github.com/bomb2777/OpenSWOS-Indoor/releases/tag/v0.0.5)**
+   **[latest release page](https://github.com/bomb2777/OpenSWOS-Indoor/releases/latest)**
    (under *Assets*) and unpack it to a folder of your choice.
 2. **Have your own copy of *Sensible World of Soccer 96/97*.** The game's graphics, music and
    teams are not included. The PC version from

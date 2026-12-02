@@ -6,7 +6,7 @@ game itself installs exactly as OpenSWOS does.
 ## 1. Download
 
 Get the latest release from this fork's **Releases** page on GitHub
-(`github.com/bomb2777/OpenSWOS-Indoor/releases`), for Windows 10 or later.
+([github.com/bomb2777/OpenSWOS-Indoor/releases/latest](https://github.com/bomb2777/OpenSWOS-Indoor/releases/latest)), for Windows 10 or later.
 
 Windows may warn about an unknown publisher ("Windows protected your PC"): click **More info**,
 then **Run anyway**. The builds are not signed.

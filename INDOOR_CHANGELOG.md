@@ -4,6 +4,11 @@ What this fork (`bomb2777/OpenSWOS-Indoor`, branch `indoor`) has added to OpenSW
 first. All of it applies only to a friendly played with INDOOR switched on; with it off, the
 game is upstream's. How it works in detail: [docs/INDOOR.md](docs/INDOOR.md).
 
+## 2026-12-05
+
+- The game finds the server by its name (bombaj.swosunited.com) instead of its address, so a
+  future move of the server needs no new version.
+
 ## 2026-12-02
 
 - **Online needs a swosunited.com account:** the server now lets in only players logged in

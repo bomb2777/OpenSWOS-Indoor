@@ -448,7 +448,7 @@ change is behind `_gIndoor`, and nothing outside a friendly can set it.
    - **Our own server** (since 2026-11-27; until then direct IP only): the main menu's
      MULTIPLAYER opens the online flow as upstream's does (`swos2020/logInMenu`: name, player
      list, lobby), against the fork's matchmaking server on the owner's VPS
-     (`PROJECT_MM_HOST` 77.216.144.11 since 2026-12-02, 87.229.115.28 before, port 19602; `SWOS_MM_HOST` / SWOS.ini `matchmaker=`
+     (`PROJECT_MM_HOST` bombaj.swosunited.com since 2026-12-05 -- a name, so moving the server is a DNS change and no new release; before, the addresses themselves -- port 19602; `SWOS_MM_HOST` / SWOS.ini `matchmaker=`
      override it). The server is upstream's `third_party/matchmaker`, built here by
      `scripts/build_openswos_indoor_server.sh <version>` (static OpenSSL, glibc <= Debian 13's)
      into `dist/openswos_indoor_server-<version>.tar.gz`, which the owner's Ansible installs.

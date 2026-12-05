@@ -31,7 +31,7 @@
 #define PROJECT_GGPO_GAME       "openswos-indoor"
 #define PROJECT_TEAM_FORMAT     "openswos-team"
 /* The public matchmaking server (and recorder, reports, team check): its host. */
-#define PROJECT_MM_HOST         "77.216.144.11"     /* OpenSWOS-Indoor: the owner's server (2026-12-02; 87.229.115.28 until then) */
+#define PROJECT_MM_HOST         "bombaj.swosunited.com"   /* OpenSWOS-Indoor: the owner's server, by name since 2026-12-05 (a move is a DNS change, no new release) */
 /* OpenSWOS-Indoor: INDOOR is where a FRIENDLY and an online lobby start (the owner, 2026-12-01):
  * the FRIENDLY screen's INDOOR row on LINOLEUM the first time it opens (src/menus.c), the host's
  * PITCH TYPE on LINOLEUM when the lobby opens (src/online_menus.c). Only those screens: a test rig

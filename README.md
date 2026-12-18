@@ -66,8 +66,10 @@ What changed in each version: [INDOOR_CHANGELOG.md](INDOOR_CHANGELOG.md).
 4. **Start the game** with `SWOS.exe`. If Windows warns about an unknown publisher ("Windows
    protected your PC"), click **More info**, then **Run anyway**: the builds are not signed.
 
-Windows 10 or later. Your saves and settings live in `Documents\SWOS` and survive an update:
-unpack a new release over the old folder (or into a new one).
+Windows 10 or later. Your saves, settings and the game data live in `Documents\OpenSWOS-Indoor`
+(since v1.1.0: before, `Documents\SWOS`, OpenSWOS's own) and survive an update: unpack a new
+release over the old folder (or into a new one). OpenSWOS-Indoor shares nothing with OpenSWOS or
+SWOS United, so they can be installed side by side.
 
 ## Play
 
@@ -94,7 +96,7 @@ More on installing and playing online: [docs/INDOOR_INSTALL.md](docs/INDOOR_INST
 
 ## Found a bug?
 
-Please open an issue in this repository, and attach `SWOS.log` from `Documents\SWOS` -- for
+Please open an issue in this repository, and attach `SWOS.log` from `Documents\OpenSWOS-Indoor` -- for
 anything online, with the time it happened.
 
 ## For developers

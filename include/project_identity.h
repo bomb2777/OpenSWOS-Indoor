@@ -47,8 +47,10 @@
 /* The player's folder: saves, SWOS.ini, SWOS.log, the assets the setup makes (swos_io.c,
  * tools/swosdata SwosData_DefaultAssetsDir) -- Documents/<it> on Windows, the app-data
  * folder <it> on macOS and the Switch, ~/<dot dir> elsewhere. */
-#define PROJECT_USER_DIR        "SWOS"
-#define PROJECT_USER_DOT_DIR    ".swos"
+/* OpenSWOS-Indoor: its own (the owner, 2026-12-18), so it installs beside OpenSWOS or SWOS United
+ * without sharing their settings, saves or data -- nothing is copied from Documents/SWOS. */
+#define PROJECT_USER_DIR        "OpenSWOS-Indoor"
+#define PROJECT_USER_DOT_DIR    ".openswos-indoor"
 
 /* The phone apps (packaging/android, packaging/mobile/CMakeLists.txt; docs/MOBILE.md): the Android
  * application id and the iOS bundle id -- an app's identity in its store and on the phone, so a

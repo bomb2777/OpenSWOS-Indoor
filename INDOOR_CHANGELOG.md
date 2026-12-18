@@ -4,6 +4,18 @@ What this fork (`bomb2777/OpenSWOS-Indoor`, branch `indoor`) has added to OpenSW
 first. All of it applies only to a friendly played with INDOOR switched on; with it off, the
 game is upstream's. How it works in detail: [docs/INDOOR.md](docs/INDOOR.md).
 
+## 2026-12-18 (v1.1.0)
+
+- **The booking no longer hangs the match:** a player being shown a card was pushed back behind
+  the ball by the free-kick placement (2026-12-01) instead of walking to the referee, and the
+  referee waited for ever. He walks to the referee again.
+- **Its own folder:** settings, saves and the game data are in `Documents\OpenSWOS-Indoor` now
+  (Linux `~/.openswos-indoor`), no longer in OpenSWOS's `Documents\SWOS` -- so OpenSWOS-Indoor
+  installs beside OpenSWOS or SWOS United. Nothing is taken over: run OpenSWOS Setup once more and
+  log in once more.
+- Brought up to date with OpenSWOS (netplay delay and rollback fixes, menus, sound, World
+  2026-27's cups, Moon Soccer). Older builds can't play online against this one (compat 1029).
+
 ## 2026-12-05
 
 - The game finds the server by its name (bombaj.swosunited.com) instead of its address, so a

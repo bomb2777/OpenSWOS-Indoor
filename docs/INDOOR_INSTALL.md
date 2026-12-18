@@ -18,14 +18,17 @@ GOG is the easiest; the Amiga disks or SWOS 2020 work too). The game's graphics,
 are not included: **OpenSWOS Setup** makes them from your copy, once.
 
 Follow OpenSWOS's step-by-step guide with pictures: [INSTALL.md](../INSTALL.md). Everything there
-applies to this fork as it is.
+applies to this fork, except the folder: OpenSWOS-Indoor keeps its settings, saves and the game
+data in its own, `Documents\OpenSWOS-Indoor` (since v1.1.0), so it never touches an OpenSWOS or
+SWOS United installed beside it. Coming from v1.0.0 or older (which used `Documents\SWOS`): run
+OpenSWOS Setup once more and log in once more -- nothing is taken over from the old folder.
 
 ## 3. Play indoors
 
 - **Offline:** MAIN MENU → FRIENDLY. The INDOOR row is already on **LINOLEUM**; click it for
   ASPHALT (fast, slippery) or ARTIFICIAL GRASS (like a normal pitch), or OFF for an outdoor
   friendly. **HALFWAY LINE RULE** below it: ON, a keeper's throw over the halfway line is a free
-  kick to the other side; OFF, it is allowed. Online the host sets it under SWITCHES in the lobby.
+  kick to the other side; OFF, it is allowed. Online the host sets it in the lobby, under PITCH TYPE.
 - **Your own tactics:** EDIT TACTICS on the PLAY MATCH screen, slots USER A-F.
 
 ## 4. Play online
@@ -56,6 +59,6 @@ Both players need the **same version** of OpenSWOS-Indoor to see each other onli
   SWOSUNITED.COM ACCOUNT" means the server let in no game without a real account log-in -- an
   old version, or a log-in that did not go through. "THE SERVER TAKES NO RANKING
   REQUESTS" means the server is being updated -- try again later.
-- **Lost the server:** please send `SWOS.log` from your game folder (Documents\SWOS on Windows)
+- **Lost the server:** please send `SWOS.log` from your game folder (Documents\OpenSWOS-Indoor on Windows)
   with the time it happened.
 - Bugs in INDOOR: this fork's GitHub issues.

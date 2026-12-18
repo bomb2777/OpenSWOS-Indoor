@@ -1370,6 +1370,7 @@ extern int16_t  _gameNotInProgressCounterWriteOnly;
 extern int16_t  _stoppageTimerTotal, _stoppageTimerActive;
 extern TeamGeneralInfo *_lastTeamPlayedBeforeBreak;
 extern TeamGeneralInfo  _topTeamData;
+extern Sprite          *_bookedPlayer;
 extern void StopAllPlayers(void);
 extern void PlayFoulWhistleSample(void);
 
@@ -1382,7 +1383,8 @@ void Indoor_FreeKickSpread(Sprite *player, const TeamGeneralInfo *team)
 {
     int16_t right, x;
 
-    if (!_gIndoor || _gameStatePl == ST_GAME_IN_PROGRESS || team != _lastTeamPlayedBeforeBreak)
+    if (!_gIndoor || _gameStatePl == ST_GAME_IN_PROGRESS || team != _lastTeamPlayedBeforeBreak ||
+        player == _bookedPlayer)        /* (the booking's walk: see Indoor_FreeKickDefence) */
         return;
     if (_gameState != ST_FOUL && (_gameState < ST_FREE_KICK_LEFT1 || _gameState > ST_FREE_KICK_RIGHT3))
         return;
@@ -1411,6 +1413,10 @@ void Indoor_FreeKickDefence(Sprite *player, const TeamGeneralInfo *team)
 
     if (!_gIndoor || _gameStatePl == ST_GAME_IN_PROGRESS || _gameState != ST_FOUL ||
         team == _lastTeamPlayedBeforeBreak || player->playerOrdinal < 2 || player->cards < 0)
+        return;
+    /* The player being booked walks to the referee (update_players.c, the booking): pushed back
+     * here he never got there, and the referee waited for ever (testers, 2026-12-18). */
+    if (player == _bookedPlayer)
         return;
     y = player->destY;
     if (top) {
